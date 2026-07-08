@@ -17,10 +17,39 @@ import { ProjectManager } from '../core/ProjectManager.js';
 import { EventBus } from '../core/EventBus.js';
 import { applyGroupProperty } from './PropertiesPanel.js';
 import { syncSelectionEdges } from '../engine/SelectionRenderer.js';
+import { MessageDialog } from './MessageDialog.js';
 
 // =====================================================================
 // RENDER TREE — Recursivo, idéntico al mockup
 // =====================================================================
+
+const expandedFolderIds = new Set();
+
+function isFolderVisibleRecursively(node) {
+    if (!node.children || node.children.length === 0) {
+        return node.layerVisible !== false;
+    }
+    return node.children.some(c => {
+        if (c.type === 'folder') {
+            return isFolderVisibleRecursively(c);
+        } else {
+            return c.layerVisible !== false;
+        }
+    });
+}
+
+function isFolderLockedRecursively(node) {
+    if (!node.children || node.children.length === 0) {
+        return !!node.locked;
+    }
+    return node.children.every(c => {
+        if (c.type === 'folder') {
+            return isFolderLockedRecursively(c);
+        } else {
+            return !!c.locked;
+        }
+    });
+}
 
 /**
  * Render a tree from a nodes array into a container DOM element.
@@ -28,9 +57,9 @@ import { syncSelectionEdges } from '../engine/SelectionRenderer.js';
  * @param {HTMLElement} container — parent DOM element
  * @param {number} level — nesting level (0 = root)
  */
-export function renderTree(nodes, container, level = 0) {
+export function renderTree(nodes, container, level = 0, parentId = null) {
     const ul = document.createElement('div');
-    const startOpen = level <= 1; // Only root (0) and first children (1) start open
+    const startOpen = level <= 1 || (parentId && expandedFolderIds.has(parentId)); // Only root (0), first children (1), or expanded folders start open
     ul.classList.add('tree-children');
     if (startOpen) ul.classList.add('open');
     if (level > 0) {
@@ -52,20 +81,29 @@ export function renderTree(nodes, container, level = 0) {
         leftPart.style.cssText = 'display:flex; align-items:center; flex:1; min-width:0; padding-right:2px;';
 
         if (node.children && node.children.length > 0) {
-            // Chevron — open if this node's children container will start open
-            const childrenOpen = level + 1 <= 1;
+            const childrenOpen = (level + 1 <= 1) || (node.id && expandedFolderIds.has(node.id));
             const chevron = document.createElement('i');
             chevron.className = `ph ph-caret-right chevron${childrenOpen ? ' open' : ''}`;
             leftPart.appendChild(chevron);
 
             // Toggle open/close
             row.addEventListener('click', (e) => {
-                // Don't toggle if clicking controls
                 if (e.target.closest('.tree-node-controls')) return;
                 e.stopPropagation();
-                chevron.classList.toggle('open');
+                
                 const childrenDiv = itemDiv.querySelector(':scope > .tree-children');
-                if (childrenDiv) childrenDiv.classList.toggle('open');
+                if (childrenDiv) {
+                    const isOpen = childrenDiv.classList.toggle('open');
+                    chevron.classList.toggle('open', isOpen);
+                    
+                    if (node.id) {
+                        if (isOpen) {
+                            expandedFolderIds.add(node.id);
+                        } else {
+                            expandedFolderIds.delete(node.id);
+                        }
+                    }
+                }
             });
         } else {
             const spacer = document.createElement('div');
@@ -189,12 +227,20 @@ export function renderTree(nodes, container, level = 0) {
         // SLOT 2: Visibility (Eye)
         const eyeSlot = createSlot();
         const eyeBtn = document.createElement('i');
-        eyeBtn.className = 'ph ph-eye ctrl-btn visibility-btn';
         if (isNinguno || isEscenaRoot) {
+            eyeBtn.className = 'ph ph-eye ctrl-btn';
             eyeBtn.style.cssText = 'opacity:0.3; pointer-events:none;';
-        } else if (node.id) {
-            eyeBtn.dataset.target = node.id;
-            eyeBtn.dataset.isGroup = node.type === 'folder' ? 'true' : 'false';
+        } else {
+            const isVisible = node.type === 'folder' 
+                ? isFolderVisibleRecursively(node) 
+                : node.layerVisible !== false;
+            eyeBtn.className = isVisible 
+                ? 'ph ph-eye ctrl-btn visibility-btn' 
+                : 'ph ph-eye-slash ctrl-btn visibility-btn hidden-layer';
+            if (node.id) {
+                eyeBtn.dataset.target = node.id;
+                eyeBtn.dataset.isGroup = node.type === 'folder' ? 'true' : 'false';
+            }
         }
         eyeSlot.appendChild(eyeBtn);
         rightPart.appendChild(eyeSlot);
@@ -204,13 +250,15 @@ export function renderTree(nodes, container, level = 0) {
         const lockBtn = document.createElement('i');
         
         if (isNinguno || isEscenaRoot) {
-            lockBtn.className = 'ph ph-lock-key ctrl-btn';
+            lockBtn.className = 'ph ph-lock-simple ctrl-btn';
             lockBtn.style.cssText = 'opacity:0.3; pointer-events:none;';
         } else {
-            const isLocked = isArquitectura || node.locked;
+            const isLocked = isArquitectura || (node.type === 'folder' 
+                ? isFolderLockedRecursively(node) 
+                : node.locked);
             lockBtn.className = isLocked 
-                ? 'ph ph-lock-key ctrl-btn lock-btn is-locked' 
-                : 'ph ph-lock-key-open ctrl-btn lock-btn';
+                ? 'ph ph-lock-simple ctrl-btn lock-btn is-locked' 
+                : 'ph ph-lock-simple-open ctrl-btn lock-btn';
                 
             if (node.id) {
                 lockBtn.dataset.target = node.id;
@@ -222,18 +270,22 @@ export function renderTree(nodes, container, level = 0) {
 
         // SLOT 4: Color dot
         const colorSlot = createSlot();
-        if (node.color) {
+        if (node.color !== undefined) {
             const colorDot = document.createElement('div');
             colorDot.className = 'color-dot';
-            colorDot.style.backgroundColor = node.color;
+            if (node.color) {
+                colorDot.style.backgroundColor = node.color;
+            } else {
+                colorDot.style.backgroundColor = 'transparent';
+            }
             colorDot.style.cursor = 'pointer';
 
             const colorInput = document.createElement('input');
             colorInput.type = 'color';
             colorInput.style.display = 'none';
 
-            let hex = node.color;
-            if (hex.startsWith('rgb')) {
+            let hex = node.color || '#5b9bff';
+            if (hex && hex.startsWith('rgb')) {
                 const parts = hex.match(/\d+/g);
                 if (parts && parts.length >= 3) {
                     const r = parseInt(parts[0]).toString(16).padStart(2, '0');
@@ -248,10 +300,8 @@ export function renderTree(nodes, container, level = 0) {
 
             colorInput.addEventListener('input', (e) => {
                 const val = e.target.value;
-                colorDot.style.backgroundColor = val;
-                if (node.type === 'grupo') {
-                    applyGroupProperty(node.id, 'color', val);
-                } else {
+                if (node.type !== 'folder') {
+                    colorDot.style.backgroundColor = val;
                     const mesh = Registry.findStructureById(node.id);
                     const wire = Registry.findWireById(node.id);
                     if (wire) {
@@ -259,11 +309,54 @@ export function renderTree(nodes, container, level = 0) {
                         syncSelectionEdges(mesh);
                     }
                 }
-                History.save();
             });
+
+            colorInput.addEventListener('change', async (e) => {
+                const val = e.target.value;
+                if (node.type === 'folder') {
+                    const descendantsCount = Registry.getGroupDescendantsCount(node.id);
+                    if (descendantsCount > 1) {
+                        const confirm = await MessageDialog.show({
+                            title: 'Confirmar Cambio de Color',
+                            message: `¿Deseas aplicar este color a todos los elementos del grupo <strong>${node.name}</strong>?<br><br>Se modificarán los siguientes elementos:<br><br><div style="background: rgba(0,0,0,0.25); border-radius: 6px; padding: 10px; max-height: 150px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.06); text-align: left;">${Registry.getGroupDescendantTreeHtml(node.id)}</div>`,
+                            icon: 'info',
+                            buttons: [
+                                { text: 'Cancelar', value: false, type: 'secondary' },
+                                { text: 'Aplicar', value: true, type: 'primary' }
+                            ]
+                        });
+                        if (confirm) {
+                            colorDot.style.backgroundColor = val;
+                            applyGroupProperty(node.id, 'color', val);
+                            History.save();
+                        } else {
+                            const folder = Registry.findStructureById(node.id);
+                            const prevColor = folder ? (folder.userData.color || '#5b9bff') : '#5b9bff';
+                            colorInput.value = prevColor;
+                            colorDot.style.backgroundColor = prevColor;
+                        }
+                    } else {
+                        colorDot.style.backgroundColor = val;
+                        applyGroupProperty(node.id, 'color', val);
+                        History.save();
+                    }
+                } else {
+                    colorDot.style.backgroundColor = val;
+                    const mesh = Registry.findStructureById(node.id);
+                    const wire = Registry.findWireById(node.id);
+                    if (wire) {
+                        wire.userData.baseColor.set(val);
+                        syncSelectionEdges(mesh);
+                    }
+                    History.save();
+                }
+            });
+
+            colorDot.style.cursor = node.locked ? 'not-allowed' : 'pointer';
 
             colorDot.addEventListener('click', (e) => {
                 e.stopPropagation();
+                if (node.locked) return; // block color picker if locked
                 colorInput.click();
             });
 
@@ -286,7 +379,7 @@ export function renderTree(nodes, container, level = 0) {
 
         // === RECURSE if children ===
         if (node.children) {
-            renderTree(node.children, itemDiv, level + 1);
+            renderTree(node.children, itemDiv, level + 1, node.id);
         }
 
         ul.appendChild(itemDiv);
@@ -392,8 +485,9 @@ function generateTreeFromInstances(categoryId) {
                 name: f.userData.name,
                 type: "folder",
                 icon: "ph-folder",
-                color: f.userData.locked ? "gray" : (f.userData.color || "#5b9bff"),
+                color: f.userData.color || "",
                 locked: f.userData.locked,
+                layerVisible: f.userData.layerVisible !== false,
                 children: []
             };
         });
@@ -417,8 +511,9 @@ function generateTreeFromInstances(categoryId) {
                 id: el.userData.id,
                 name: el.userData.name || (el.userData.geoType ? el.userData.geoType.toUpperCase() : "Elemento"),
                 type: "item",
-                color: el.userData.locked ? "gray" : colorHex,
-                locked: el.userData.locked
+                color: colorHex,
+                locked: el.userData.locked,
+                layerVisible: el.userData.layerVisible !== false
             };
             const parentNode = nodeMap[el.userData.group];
             if (parentNode) {
@@ -464,8 +559,9 @@ function generateTreeFromInstances(categoryId) {
                 name: f.userData.name,
                 type: "folder",
                 icon: "ph-folder",
-                color: f.userData.locked ? "gray" : (f.userData.color || "#ffaa00"),
+                color: f.userData.color || "",
                 locked: f.userData.locked,
+                layerVisible: f.userData.layerVisible !== false,
                 children: []
             };
         });
@@ -489,8 +585,9 @@ function generateTreeFromInstances(categoryId) {
                 id: p.userData.id,
                 name: p.userData.name,
                 type: "item",
-                color: p.userData.locked ? "gray" : colorHex,
-                locked: p.userData.locked
+                color: colorHex,
+                locked: p.userData.locked,
+                layerVisible: p.userData.layerVisible !== false
             };
             const parentNode = nodeMap[p.userData.group];
             if (parentNode) {
@@ -583,11 +680,194 @@ function initAddButtons() {
 }
 
 // =====================================================================
-// DRAG AND DROP — Preserved from original
+// DRAG AND DROP — Preserved from original & mobile enhanced
 // =====================================================================
 
 function initDragAndDrop() {
     let draggedNode = null;
+    const treeContainer = document.getElementById('tree-container');
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+
+    // Custom Mobile Touch Drag Engine
+    function initMobileDragAndDrop(treeContainer) {
+        let touchStartTimer = null;
+        let draggedWrapper = null;
+        let draggedRow = null;
+        let ghostEl = null;
+        let currentTarget = null;
+        let startX = 0;
+        let startY = 0;
+        let isDragging = false;
+
+        const cleanUp = () => {
+            clearTimeout(touchStartTimer);
+            if (draggedRow) {
+                draggedRow.classList.remove('dnd-poly-dragstart-pending');
+                draggedRow.classList.remove('dragging-mobile');
+            }
+            if (ghostEl) {
+                ghostEl.remove();
+                ghostEl = null;
+            }
+            if (currentTarget) {
+                currentTarget.classList.remove('drag-over');
+                currentTarget = null;
+            }
+            isDragging = false;
+            draggedRow = null;
+            draggedWrapper = null;
+        };
+
+        const updateGhostPosition = (x, y) => {
+            if (!ghostEl) return;
+            let targetLeft = x + 25; // 25px to the right of the finger
+            let targetTop = y - 10;  // slightly higher to align horizontally with the finger pointer
+            const minVisible = 20;   // ensure at least 20px of the ghost is visible on screen
+            if (targetLeft > window.innerWidth - minVisible) {
+                targetLeft = window.innerWidth - minVisible;
+            }
+            ghostEl.style.left = `${targetLeft}px`;
+            ghostEl.style.top = `${targetTop}px`;
+        };
+
+        treeContainer.addEventListener('touchstart', (e) => {
+            const row = e.target.closest('.tree-node[data-id]');
+            if (!row) return;
+            if (e.target.closest('.tree-node-controls')) return;
+
+            const touch = e.touches[0];
+            startX = touch.clientX;
+            startY = touch.clientY;
+            draggedRow = row;
+            draggedWrapper = row.parentElement;
+
+            // Visual holding state
+            draggedRow.classList.add('dnd-poly-dragstart-pending');
+
+            touchStartTimer = setTimeout(() => {
+                isDragging = true;
+                draggedRow.classList.remove('dnd-poly-dragstart-pending');
+                draggedRow.classList.add('dragging-mobile');
+
+                // Create floating drag tag copy
+                ghostEl = document.createElement('div');
+                ghostEl.className = 'tree-node-ghost';
+
+                const icon = draggedRow.querySelector('.node-icon');
+                const nameEl = draggedRow.querySelector('.node-name');
+                const iconClass = icon ? icon.className : 'ph ph-cube';
+                const nodeNameText = nameEl ? nameEl.textContent : 'Elemento';
+
+                ghostEl.innerHTML = `<i class="${iconClass}"></i><span>${nodeNameText}</span>`;
+                document.body.appendChild(ghostEl);
+
+                updateGhostPosition(touch.clientX, touch.clientY);
+            }, 350); // 350ms sustained touch
+        }, { passive: true });
+
+        treeContainer.addEventListener('touchmove', (e) => {
+            if (!draggedRow) return;
+            const touch = e.touches[0];
+
+            if (!isDragging) {
+                const dist = Math.hypot(touch.clientX - startX, touch.clientY - startY);
+                if (dist > 8) {
+                    cleanUp();
+                }
+                return;
+            }
+
+            // Prevent mobile document scrolling
+            e.preventDefault();
+
+            updateGhostPosition(touch.clientX, touch.clientY);
+
+            // Temporarily hide ghost to see target beneath
+            ghostEl.style.display = 'none';
+            const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+            ghostEl.style.display = 'flex';
+
+            if (elUnder) {
+                const target = elUnder.closest('.tree-node[data-type="grupo"]');
+                const isValidTarget = target && 
+                                      target !== draggedRow && 
+                                      !draggedWrapper.contains(target);
+
+                if (isValidTarget) {
+                    if (currentTarget !== target) {
+                        if (currentTarget) currentTarget.classList.remove('drag-over');
+                        currentTarget = target;
+                        currentTarget.classList.add('drag-over');
+                    }
+                } else {
+                    if (currentTarget) {
+                        currentTarget.classList.remove('drag-over');
+                        currentTarget = null;
+                    }
+                }
+            } else {
+                if (currentTarget) {
+                    currentTarget.classList.remove('drag-over');
+                    currentTarget = null;
+                }
+            }
+        }, { passive: false });
+
+        treeContainer.addEventListener('touchend', (e) => {
+            if (!isDragging) {
+                cleanUp();
+                return;
+            }
+            e.preventDefault();
+
+            if (currentTarget && draggedWrapper && draggedRow) {
+                const targetNode = currentTarget;
+                const targetWrapper = targetNode.parentElement;
+                
+                let targetChildren = targetWrapper.querySelector(':scope > .tree-children');
+                if (!targetChildren) {
+                    targetChildren = document.createElement('div');
+                    targetChildren.className = 'tree-children open';
+                    targetWrapper.appendChild(targetChildren);
+                }
+                targetChildren.appendChild(draggedWrapper);
+
+                // Update 3D data
+                const newGroupId = targetNode.dataset.id;
+                const elementId = draggedRow.dataset.id;
+                if (elementId && newGroupId) {
+                    const mesh = Registry.findStructureById(elementId);
+                    if (mesh) mesh.userData.group = newGroupId;
+                }
+
+                if (newGroupId) {
+                    expandedFolderIds.add(newGroupId);
+                }
+
+                History.save();
+                switchCategory(State.get('activeCategory'));
+            }
+
+            cleanUp();
+        });
+
+        treeContainer.addEventListener('touchcancel', () => {
+            cleanUp();
+        });
+
+        // Prevent native context menu on long press to avoid touchcancel trigger
+        treeContainer.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+        }, { capture: true });
+    }
+
+    if (isMobile) {
+        if (treeContainer) {
+            initMobileDragAndDrop(treeContainer);
+        }
+        return; // Bypass native desktop drag events registration & observers
+    }
 
     // Apply draggable to tree nodes with IDs
     const applyDraggable = () => {
@@ -610,7 +890,7 @@ function initDragAndDrop() {
             });
         });
     });
-    const treeContainer = document.getElementById('tree-container');
+
     if (treeContainer) {
         observer.observe(treeContainer, { childList: true, subtree: true });
     }
@@ -679,7 +959,12 @@ function initDragAndDrop() {
                 if (mesh) mesh.userData.group = newGroupId;
             }
 
+            if (newGroupId) {
+                expandedFolderIds.add(newGroupId);
+            }
+
             History.save();
+            switchCategory(State.get('activeCategory'));
         }
     });
 }
@@ -838,7 +1123,7 @@ export async function addPersonaElement(type, targetParentId) {
 
     const lockSlot = createSlot();
     const lockBtn = document.createElement('i');
-    lockBtn.className = 'ph ph-lock-key-open ctrl-btn lock-btn';
+    lockBtn.className = 'ph ph-lock-simple-open ctrl-btn lock-btn';
     lockBtn.dataset.target = id;
     lockBtn.dataset.parent = parentGroupId;
     lockSlot.appendChild(lockBtn);

@@ -98,9 +98,13 @@
 }
 
 .icon-btn.active {
-    background-color: var(--active-bg);
-    color: #fff;
-    border: 1px solid var(--border-color);
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    color: var(--accent) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+.icon-btn.active i {
+    color: var(--accent) !important;
 }
 
 .icon-btn.sm {
@@ -132,6 +136,10 @@
 
 #move-planes.visible {
     display: flex;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+    padding: 0 4px;
+    margin: 0 4px;
 }
 
 .btn-plane {
@@ -142,11 +150,21 @@
     letter-spacing: 0;
 }
 
-.btn-plane.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
+/* Move family container grouping card */
+.move-family-container {
+    display: flex;
+    align-items: center;
+    background-color: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+    margin: 0 2px;
+    height: 34px;
+    box-sizing: border-box;
 }
+
+
 
 
 
@@ -171,5 +189,97 @@
     #btn-top-explorer,
     #btn-top-properties {
         display: none !important;
+    }
+}
+
+/* Quick action buttons in the top app title bar */
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.header-actions .icon-btn.sm {
+    width: 20px;
+    height: 20px;
+    font-size: 11.5px;
+    border-radius: 3px;
+    background: none;
+    border: none;
+    color: #888888;
+    cursor: pointer;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    transition: background-color 0.2s, color 0.2s;
+    padding: 0;
+}
+
+.header-actions .icon-btn.sm:hover {
+    background-color: var(--hover-bg);
+    color: #fff;
+}
+
+.header-actions .icon-btn.sm.active {
+    background-color: rgba(255, 255, 255, 0.06) !important;
+    color: var(--accent) !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+.header-actions .icon-btn.sm.active i {
+    color: var(--accent) !important;
+}
+
+.header-actions .icon-btn.sm.disabled {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+.header-actions .header-sep {
+    width: 1px;
+    height: 12px;
+    background-color: rgba(255, 255, 255, 0.08);
+    margin: 0 4px;
+}
+
+/* 2-line Hamburger Menu styling */
+.hamburger-lines {
+    width: 18px;
+    height: 9px; /* Slimmer for 2 lines */
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.hamburger-lines .line {
+    display: block;
+    height: 2px;
+    width: 100%;
+    border-radius: 4px;
+    background-color: var(--text-main);
+    transition: transform 0.2s ease-in-out, background-color 0.2s ease-in-out;
+}
+
+#btn-mobile-menu {
+    display: none; /* Hidden on PC */
+}
+
+@media (max-width: 767px) {
+    #btn-mobile-menu {
+        display: flex !important;
+        margin-right: 10px;
+        align-items: center;
+        justify-content: center;
+    }
+
+    #btn-mobile-menu.active .line1 {
+        transform: translateY(3.5px) rotate(45deg);
+        background-color: var(--accent);
+    }
+
+    #btn-mobile-menu.active .line2 {
+        transform: translateY(-3.5px) rotate(-45deg);
+        background-color: var(--accent);
     }
 }

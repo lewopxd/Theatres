@@ -29,6 +29,7 @@
     background: #2a2d2e;
     flex-shrink: 0;
     border-bottom: 1px solid var(--border-color);
+    padding-top: 5px;
     user-select: none;
 }
 
@@ -42,7 +43,7 @@
 
 .sidebar-tab-grid .tab-btn {
     flex: 1;
-    padding: 4px 4px;
+    padding: 8px 4px;
     font-size: 10px;
     font-weight: 600;
     text-align: center;
@@ -121,15 +122,40 @@
    their parent folder to show hierarchy clearly.
    ============================================================ */
 
+/* Disable all native text selection, long-press callouts, and tap blue highlights inside tree container */
+#tree-container, #tree-container * {
+    -webkit-touch-callout: none !important;
+    -webkit-user-select: none !important;
+    user-select: none !important;
+    -webkit-tap-highlight-color: transparent !important;
+}
+
 /* ---- TREE NODES ---- */
 .tree-node {
     display: flex;
     align-items: center;
     padding: 1px 2px 1px 2px;
     cursor: pointer;
-    user-select: none;
     border-radius: 3px;
     min-height: 21px;
+    -webkit-touch-callout: none; /* Disables iOS long-press callout menu */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: element; /* iOS Safari drag-and-drop support flag */
+}
+
+/* Touch hold pending visual feedback */
+.tree-node.dnd-poly-dragstart-pending {
+    background-color: rgba(255, 255, 255, 0.12) !important;
+    border: 1px dashed rgba(255, 255, 255, 0.3) !important;
+    border-radius: 3px;
+    opacity: 0.9;
+}
+
+/* Touch hold active dragging visual feedback */
+.tree-node.dnd-poly-dragstart-active {
+    opacity: 0.4;
+    background-color: rgba(255, 255, 255, 0.05) !important;
 }
 
 .tree-node:hover {
@@ -165,7 +191,7 @@
 
 /* ---- CHEVRON (expand/collapse arrow) ---- */
 .tree-node .chevron {
-    font-size: 10px;
+    font-size: 11px;
     margin-right: 2px;
     color: var(--text-muted);
     transition: transform 0.15s ease;
@@ -196,7 +222,7 @@
 
 /* ---- NODE ICON (type icon — Phosphor) ---- */
 .tree-node .node-icon {
-    font-size: 13px;
+    font-size: 15px;
     margin-right: 4px;
     color: var(--text-muted);
     flex-shrink: 0;
@@ -205,7 +231,7 @@
 /* ---- NODE NAME ---- */
 .tree-node .node-name {
     color: #ccc;
-    font-size: 11.5px;
+    font-size: 13px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -221,6 +247,7 @@
     transition: opacity 0.15s;
     margin-left: auto;
     padding-left: 2px;
+    gap: 6px;
 }
 
 .tree-node:hover .tree-node-controls,
@@ -300,20 +327,23 @@
 }
 
 .visibility-btn {
-    color: var(--text-main);
+    color: rgba(255, 255, 255, 0.65) !important;
+    opacity: 1 !important;
 }
 
 .visibility-btn.hidden-layer {
-    opacity: 0.4;
-    color: var(--text-muted);
+    color: rgba(255, 255, 255, 0.25) !important;
+    opacity: 0.6 !important;
 }
 
 .lock-btn {
-    color: #ffffff;
+    color: rgba(255, 255, 255, 0.65) !important;
+    opacity: 1 !important;
 }
 
 .lock-btn.is-locked {
-    color: #666666;
+    color: rgba(255, 255, 255, 0.25) !important;
+    opacity: 0.6 !important;
 }
 
 .visibility-btn i,
@@ -353,9 +383,42 @@
     opacity: 0.4;
 }
 
+.tree-node.dragging-mobile {
+    opacity: 0.35;
+    border: 1px dashed rgba(255, 255, 255, 0.2);
+}
+
 .tree-node.drag-over {
-    background-color: rgba(0, 122, 204, 0.15);
-    outline: 1px dashed var(--accent);
+    background-color: rgba(91, 155, 255, 0.2) !important;
+    outline: 2px dashed #5b9bff !important;
+    border-radius: 4px;
+}
+
+/* Floating touch drag ghost copy */
+.tree-node-ghost {
+    position: fixed;
+    margin: 0 !important;
+    transform: scale(0.95) !important;
+    pointer-events: none;
+    background: rgba(30, 30, 30, 0.9);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(91, 155, 255, 0.4);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    border-radius: 6px;
+    padding: 6px 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #fff;
+    font-size: 13px;
+    z-index: 100000000;
+    opacity: 0.85;
+}
+
+.tree-node-ghost i {
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.8);
 }
 
 /* ---- RESPONSIVE ---- */
@@ -366,4 +429,43 @@
     #sidebar.open, #catalogo-panel.open {
         left: 48px;
     }
+}
+
+/* Quick actions row inside properties panel */
+.prop-actions-row {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    margin-top: 8px;
+}
+
+.quick-action-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.2s, color 0.2s;
+    user-select: none;
+}
+
+.quick-action-btn i {
+    font-size: 14px;
+}
+
+.quick-action-btn:hover {
+    background-color: var(--hover-bg);
+    color: #fff;
+}
+
+.quick-action-btn.btn-delete:hover {
+    background-color: rgba(239, 68, 68, 0.15) !important;
+    color: #ef4444 !important;
 }

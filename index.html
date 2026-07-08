@@ -10,6 +10,8 @@
     <!-- Phosphor Icons -->
     <script src="https://unpkg.com/@phosphor-icons/web"></script>
 
+
+
     <!-- CSS Modules -->
     <link rel="stylesheet" href="css/variables.css">
     <link rel="stylesheet" href="css/reset.css">
@@ -66,15 +68,24 @@
             <div id="brand-title" style="display:flex; align-items:center; gap:10px;">
                 SkeneCAD
             </div>
+            <div class="header-actions">
+                <button id="btn-undo" class="icon-btn sm disabled" title="Deshacer (Ctrl+Z)"><i class="ph ph-arrow-u-up-left"></i></button>
+                <button id="btn-redo" class="icon-btn sm disabled" title="Rehacer (Ctrl+Y)"><i class="ph ph-arrow-u-up-right"></i></button>
+                <div class="header-sep"></div>
+                <button id="btn-brightness" class="icon-btn sm" title="Luz Ambiente"><i class="ph ph-sun"></i></button>
+            </div>
         </div>
 
         <div id="top-bar">
+            <button id="btn-mobile-menu" class="icon-btn" title="Menú">
+                <div class="hamburger-lines">
+                    <span class="line line1"></span>
+                    <span class="line line2"></span>
+                </div>
+            </button>
 
             <!-- GRUPO 1: Menú + toggle 2D/3D -->
             <div class="tb-group">
-                <button id="btn-top-explorer" class="icon-btn" onclick="window._toggleExplorer()" title="Explorador"><i class="ph ph-tree-structure"></i></button>
-                <button id="btn-top-properties" class="icon-btn" onclick="window._toggleProperties()" title="Propiedades"><i class="ph ph-sliders"></i></button>
-                <div class="tb-sep"></div>
                 <button id="btn-toggle-view" class="icon-btn active" title="Alternar 2D/3D"><i class="ph ph-cube"></i></button>
             </div>
 
@@ -92,29 +103,31 @@
 
             <!-- GRUPO 3: Herramientas -->
             <div class="tb-group">
+                <!-- Subgrupo: Edición de Escena -->
                 <button id="btn-select" class="icon-btn" title="Seleccionar (Q)"><i class="ph ph-cursor"></i></button>
-                <button id="btn-move" class="icon-btn" title="Mover (W)"><i class="ph ph-arrows-out-cardinal"></i></button>
-                <button id="btn-rotate" class="icon-btn" title="Rotar (R)"><i class="ph ph-arrows-clockwise"></i></button>
-                <div id="move-planes">
-                    <button class="icon-btn sm btn-plane active" data-plane="xz"
-                        title="Mover en plano horizontal XZ">XZ</button>
-                    <button class="icon-btn sm btn-plane" data-plane="xy" title="Mover en plano frontal XY">XY</button>
-                    <button class="icon-btn sm btn-plane" data-plane="yz" title="Mover en plano lateral YZ">YZ</button>
+
+                <!-- Familia de Movimiento (Agrupada visualmente con borde sutil) -->
+                <div class="move-family-container">
+                    <button id="btn-move" class="icon-btn" title="Mover (W)"><i class="ph ph-arrows-out-cardinal"></i></button>
+                    <div id="move-planes">
+                        <button class="icon-btn sm btn-plane active" data-plane="xz" title="Mover en plano horizontal XZ">XZ</button>
+                        <button class="icon-btn sm btn-plane" data-plane="xy" title="Mover en plano frontal XY">XY</button>
+                        <button class="icon-btn sm btn-plane" data-plane="yz" title="Mover en plano lateral YZ">YZ</button>
+                    </div>
+                    <button id="btn-clamp" class="icon-btn sm active" title="Restringir al área del espacio escénico"><i class="ph ph-arrows-in"></i></button>
                 </div>
-                <div class="tb-sep" style="margin: 0 4px; display: inline-block; vertical-align: middle;"></div>
-                <button id="btn-zoom-toggle" class="icon-btn sm active" title="Zoom hacia el cursor (CAD)"><i class="ph ph-cursor-click"></i></button>
-                <button id="btn-clamp" class="icon-btn sm active" title="Restringir al área del teatro"><i class="ph ph-arrows-in"></i></button>
+
+                <button id="btn-rotate" class="icon-btn" title="Rotar (R)"><i class="ph ph-arrows-clockwise"></i></button>
+
+                <div class="tb-sep"></div>
+
+                <!-- Subgrupo: Navegación de Cámara -->
                 <button id="btn-orbit" class="icon-btn active" title="Órbita / Navegar (E)"><i class="ph ph-globe-hemisphere-east"></i></button>
                 <button id="btn-pan" class="icon-btn" title="Encuadre / Pan (H)"><i class="ph ph-hand"></i></button>
+                <button id="btn-zoom-toggle" class="icon-btn sm active" title="Zoom hacia el cursor (CAD)"><i class="ph ph-cursor-click"></i></button>
             </div>
 
-            <!-- GRUPO 4: Historial + Brillo -->
-            <div class="tb-group tb-group-right">
-                <button id="btn-undo" class="icon-btn disabled" title="Deshacer (Ctrl+Z)"><i class="ph ph-arrow-u-up-left"></i></button>
-                <button id="btn-redo" class="icon-btn disabled" title="Rehacer (Ctrl+Y)"><i class="ph ph-arrow-u-up-right"></i></button>
-                <div class="tb-sep"></div>
-                <button id="btn-brightness" class="icon-btn" title="Luz Ambiente"><i class="ph ph-sun"></i></button>
-            </div>
+
 
         </div>
 
@@ -146,7 +159,7 @@
                     <div class="rail-indicator"></div>
                 </button>
                 <div class="rail-spacer"></div>
-                <button class="rail-btn" title="Configuración">
+                <button class="rail-btn" id="nav-config" title="Configuración">
                     <i class="ph ph-gear" style="font-size: 20px;"></i>
                 </button>
             </nav>
@@ -322,7 +335,7 @@
 
     <!-- Floating DEV button: Clear localStorage + cache + reload -->
     <button id="btn-clear-all" title="DEV: Limpiar cache + localStorage + reload"
-        style="position:fixed; top:8px; right:8px; z-index:99999; background:rgba(30,30,30,0.9); border:1px solid #ff6b6b; color:#ff6b6b; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:12px; display:flex; align-items:center; gap:5px; backdrop-filter:blur(4px); transition: background 0.2s, transform 0.1s;"
+        style="position:fixed; top:72px; right:8px; z-index:99999; background:rgba(30,30,30,0.9); border:1px solid #ff6b6b; color:#ff6b6b; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:12px; display:flex; align-items:center; gap:5px; backdrop-filter:blur(4px); transition: background 0.2s, transform 0.1s;"
         onmouseover="this.style.background='rgba(255,107,107,0.2)'; this.style.transform='scale(1.05)';"
         onmouseout="this.style.background='rgba(30,30,30,0.9)'; this.style.transform='scale(1)';">
         <i class="ph ph-trash" style="font-size:14px;"></i>

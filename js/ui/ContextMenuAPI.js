@@ -77,19 +77,22 @@ class ContextMenuController {
         this.el.style.top = '0px';
         
         const rect = this.el.getBoundingClientRect();
+        const isMobile = window.innerWidth < 768;
+        const margin = isMobile ? 24 : 16;
+        
         let fx = x;
         let fy = y;
         
         // Evitar que se desborde por la derecha o abajo
         if (x + rect.width > window.innerWidth) {
-            fx = window.innerWidth - rect.width - 12;
+            fx = window.innerWidth - rect.width - margin;
         }
         if (y + rect.height > window.innerHeight) {
-            fy = window.innerHeight - rect.height - 12;
+            fy = window.innerHeight - rect.height - margin;
         }
         
-        if (fx < 12) fx = 12;
-        if (fy < 12) fy = 12;
+        if (fx < margin) fx = margin;
+        if (fy < margin) fy = margin;
         
         this.el.style.left = `${fx}px`;
         this.el.style.top = `${fy}px`;
@@ -203,6 +206,8 @@ class ContextMenuController {
                     e.stopPropagation();
                     item._editing = false;
                     this.render(items, title);
+                    const rect = this.el.getBoundingClientRect();
+                    this.positionMenu(rect.left, rect.top);
                 });
                 
             } else {
@@ -221,6 +226,8 @@ class ContextMenuController {
                     if (item.isInput) {
                         item._editing = true;
                         this.render(items, title);
+                        const rect = this.el.getBoundingClientRect();
+                        this.positionMenu(rect.left, rect.top);
                     } else if (hasSub) {
                         this.openSubmenu(item.label, item.children);
                     } else if (item.action) {

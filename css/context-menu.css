@@ -190,3 +190,12 @@
     background: rgba(255, 255, 255, 0.08);
     margin: 4px 0;
 }
+
+/* ============================================================
+   RESPONSIVE DESIGN (MOBILE & SMALL SCREENS)
+   ============================================================ */
+@media (max-width: 480px) {
+    .context-menu {
+        max-width: calc(100vw - 48px);
+    }
+}

@@ -35,6 +35,64 @@ export function initTopBar(gizmo) {
     init2DToolbar();
     initClampToggle();
     initZoomToggle();
+    initMobileMenu();
+}
+
+function initMobileMenu() {
+    const btnMobileMenu = $('btn-mobile-menu');
+    const activityBar = $('activity-bar');
+
+    function closeLeftPanelsMobile() {
+        if (window.innerWidth < 768) {
+            const sidebar = $('sidebar');
+            if (sidebar) sidebar.classList.remove('open');
+            const navExplorer = $('nav-explorer');
+            if (navExplorer) navExplorer.classList.remove('active');
+
+            const catalogo = $('catalogo-panel');
+            if (catalogo) catalogo.classList.remove('open');
+            const navCatalogo = $('nav-catalogo');
+            if (navCatalogo) navCatalogo.classList.remove('active');
+        }
+    }
+
+    if (btnMobileMenu && activityBar) {
+        btnMobileMenu.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const willOpen = !activityBar.classList.contains('open');
+            activityBar.classList.toggle('open');
+            btnMobileMenu.classList.toggle('active', activityBar.classList.contains('open'));
+            if (!willOpen) {
+                closeLeftPanelsMobile();
+            }
+        });
+
+        // Close activityBar when clicking anywhere outside it
+        document.addEventListener('click', (e) => {
+            if (!activityBar.contains(e.target) && e.target !== btnMobileMenu && !btnMobileMenu.contains(e.target)) {
+                if (activityBar.classList.contains('open')) {
+                    activityBar.classList.remove('open');
+                    btnMobileMenu.classList.remove('active');
+                    closeLeftPanelsMobile();
+                }
+            }
+        });
+    }
+
+    // Config button handler
+    const btnConfig = $('nav-config');
+    if (btnConfig) {
+        btnConfig.addEventListener('click', () => {
+            import('./MessageDialog.js').then(module => {
+                module.MessageDialog.show({
+                    title: 'Configuración',
+                    message: 'La ventana de ajustes globales y atajos de teclado estará disponible en la próxima versión.',
+                    icon: 'info',
+                    buttons: [{ text: 'Entendido', value: true, type: 'primary' }]
+                });
+            });
+        });
+    }
 }
 
 function initClampToggle() {

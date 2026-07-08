@@ -134,6 +134,15 @@
     display: flex;
 }
 
+.static-prop-content {
+    padding: 10px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
 .prop-section {
     display: flex;
     flex-direction: column;

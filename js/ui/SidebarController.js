@@ -10,6 +10,7 @@ import { History } from '../core/History.js';
 import { applyLayerVisibility, updateBrightness } from '../engine/SceneManager.js';
 import { syncSelectionEdges } from '../engine/SelectionRenderer.js';
 import { createIcons, $ } from '../utils/dom.js';
+import { switchCategory } from './TreeBuilder.js';
 
 /**
  * Initialize sidebar: toggle, tree click/dblclick, visibility/lock/color
@@ -96,89 +97,107 @@ export function initSidebar() {
             e.stopPropagation();
             const targetId = btn.dataset.target;
             if (!targetId) return;
-            const isGroup = btn.dataset.isGroup === 'true';
             const isHidden = btn.classList.contains('hidden-layer');
             const newState = isHidden; // if hidden, newState = true (make visible)
 
-            btn.classList.toggle('hidden-layer', !newState);
+            const getLogicalGroup = (s) => {
+                if (s.userData.isPersona) {
+                    return s.userData.group || 'personas';
+                }
+                if (s.userData.isFolder) {
+                    return s.userData.group || 'escenografia';
+                }
+                if (!s.userData.isFolder && !s.userData.isPersona && 
+                    s.userData.id !== 'piso' && 
+                    s.userData.id !== 'contenedor-escenico' &&
+                    s.userData.group !== 'paredes' && 
+                    s.userData.group !== 'barras') {
+                    
+                    const group = s.userData.group;
+                    if (group === 'utileria' || group === 'tecnicos') {
+                        return group;
+                    }
+                    if (group && Registry.getStructures().some(x => x.userData.isFolder && x.userData.id === group)) {
+                        return group;
+                    }
+                    return 'escenografia';
+                }
+                return s.userData.group;
+            };
 
-            // Update icon: eye vs eye-slash
-            if (newState) {
-                btn.classList.remove('ph-eye-slash');
-                btn.classList.add('ph-eye');
-            } else {
-                btn.classList.remove('ph-eye');
-                btn.classList.add('ph-eye-slash');
-            }
+            const getLogicalGroupForWire = (w) => {
+                if (w.userData.isPersonaWire) {
+                    return w.userData.group || 'personas';
+                }
+                const group = w.userData.group;
+                if (group === 'utileria' || group === 'tecnicos') {
+                    return group;
+                }
+                if (group && Registry.getStructures().some(x => x.userData.isFolder && x.userData.id === group)) {
+                    return group;
+                }
+                return 'escenografia';
+            };
 
-            Registry.getStructures().forEach(s => {
-                if ((isGroup && s.userData.group === targetId) || s.userData.id === targetId)
-                    s.userData.layerVisible = newState;
-            });
-            Registry.getWires().forEach(w => {
-                if ((isGroup && w.userData.group === targetId) || w.userData.id === targetId)
-                    w.userData.layerVisible = newState;
-            });
-
-            if (isGroup) {
-                document.querySelectorAll(`.visibility-btn[data-parent="${targetId}"]`).forEach(childBtn => {
-                    childBtn.classList.toggle('hidden-layer', !newState);
-                    if (newState) {
-                        childBtn.classList.remove('ph-eye-slash');
-                        childBtn.classList.add('ph-eye');
-                    } else {
-                        childBtn.classList.remove('ph-eye');
-                        childBtn.classList.add('ph-eye-slash');
+            const setVisibilityRecursively = (id, state) => {
+                Registry.getStructures().forEach(s => {
+                    if (s.userData.id === id) {
+                        s.userData.layerVisible = state;
+                    }
+                    if (getLogicalGroup(s) === id) {
+                        s.userData.layerVisible = state;
+                        if (s.userData.isFolder) {
+                            setVisibilityRecursively(s.userData.id, state);
+                        }
                     }
                 });
-            }
+                Registry.getWires().forEach(w => {
+                    if (w.userData.id === id) {
+                        w.userData.layerVisible = state;
+                    }
+                    if (getLogicalGroupForWire(w) === id) {
+                        w.userData.layerVisible = state;
+                    }
+                });
+            };
 
+            setVisibilityRecursively(targetId, newState);
             applyLayerVisibility(State.get('is3DMode'), State.get('isWireframe'));
             History.save();
+            switchCategory(State.get('activeCategory'));
         }
 
         if (lockBtn) {
             e.stopPropagation();
             const targetId = lockBtn.dataset.target;
             if (!targetId) return;
-            const isGroup = lockBtn.dataset.isGroup === 'true';
             const isLocked = lockBtn.classList.contains('is-locked');
             const newState = !isLocked;
 
-            lockBtn.classList.toggle('is-locked', newState);
-
-            // Update icon: lock-key vs lock-key-open
-            if (newState) {
-                lockBtn.classList.remove('ph-lock-key-open');
-                lockBtn.classList.add('ph-lock-key');
-            } else {
-                lockBtn.classList.remove('ph-lock-key');
-                lockBtn.classList.add('ph-lock-key-open');
-            }
-
-            Registry.getStructures().forEach(s => {
-                if ((isGroup && s.userData.group === targetId) || s.userData.id === targetId)
-                    s.userData.locked = newState;
-            });
-
-            if (isGroup) {
-                document.querySelectorAll(`.lock-btn[data-parent="${targetId}"]`).forEach(childBtn => {
-                    childBtn.classList.toggle('is-locked', newState);
-                    if (newState) {
-                        childBtn.classList.remove('ph-lock-key-open');
-                        childBtn.classList.add('ph-lock-key');
-                    } else {
-                        childBtn.classList.remove('ph-lock-key');
-                        childBtn.classList.add('ph-lock-key-open');
+            const setLockRecursively = (id, state) => {
+                Registry.getStructures().forEach(s => {
+                    if (s.userData.id === id) {
+                        s.userData.locked = state;
+                    }
+                    if (getLogicalGroup(s) === id) {
+                        s.userData.locked = state;
+                        if (s.userData.isFolder) {
+                            setLockRecursively(s.userData.id, state);
+                        }
                     }
                 });
-            }
+            };
+
+            setLockRecursively(targetId, newState);
 
             const selectedMesh = State.get('selectedMesh');
-            if (selectedMesh && (selectedMesh.userData.id === targetId || selectedMesh.userData.group === targetId)) {
+            if (selectedMesh && selectedMesh.userData.locked) {
+                EventBus.emit('selection:clear');
+            } else {
                 EventBus.emit('properties:refresh');
             }
             History.save();
+            switchCategory(State.get('activeCategory'));
         }
     });
 

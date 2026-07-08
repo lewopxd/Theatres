@@ -35,7 +35,7 @@ export const MessageDialog = {
         document.body.appendChild(this.overlay);
         this.box = this.overlay.querySelector('.dialog-box');
 
-        // 2. Event Shielding: block pointer/mouse/touch/scroll events from reaching Three.js canvas
+        // 2. Event Shielding: block pointer/mouse/touch/scroll events from reaching Three.js canvas (whole screen)
         const stopEvents = [
             'pointerdown', 'pointerup', 'pointermove',
             'mousedown', 'mouseup', 'mousemove',
@@ -43,7 +43,7 @@ export const MessageDialog = {
             'touchstart', 'touchmove', 'touchend', 'wheel'
         ];
         stopEvents.forEach(evt => {
-            this.box.addEventListener(evt, e => e.stopPropagation(), { capture: true });
+            this.overlay.addEventListener(evt, e => e.stopPropagation());
         });
 
         // 3. Initialize Drag Physics
@@ -62,7 +62,6 @@ export const MessageDialog = {
             e.preventDefault();
             e.stopPropagation();
 
-            const bodyRect = document.body.getBoundingClientRect();
             const boxWidth = this.box.offsetWidth;
             const boxHeight = this.box.offsetHeight;
 
@@ -71,8 +70,8 @@ export const MessageDialog = {
             let top = it + (e.clientY - sy);
 
             // Clamp coordinates to remain fully inside the viewport boundaries
-            left = Math.max(0, Math.min(left, bodyRect.width - boxWidth));
-            top = Math.max(0, Math.min(top, bodyRect.height - boxHeight));
+            left = Math.max(0, Math.min(left, window.innerWidth - boxWidth));
+            top = Math.max(0, Math.min(top, window.innerHeight - boxHeight));
 
             this.box.style.left = `${left}px`;
             this.box.style.top = `${top}px`;

@@ -91,5 +91,43 @@ export const Registry = {
 
     structureCount() {
         return structures.length;
+    },
+
+    getGroupDescendantsCount(groupId) {
+        let count = 0;
+        const countChildren = (id) => {
+            const children = structures.filter(s => s.userData && s.userData.group === id);
+            children.forEach(c => {
+                if (c.userData.isFolder) {
+                    countChildren(c.userData.id);
+                } else {
+                    count++;
+                }
+            });
+        };
+        countChildren(groupId);
+        return count;
+    },
+
+    getGroupDescendantTreeHtml(groupId) {
+        const buildTreeList = (id, indent = 0) => {
+            let html = '';
+            const children = structures.filter(s => s.userData && s.userData.group === id);
+            children.forEach(c => {
+                const spaces = '&nbsp;'.repeat(indent * 4);
+                const icon = c.userData.isFolder ? 'ph-folder' : 'ph-cube';
+                const name = c.userData.name || (c.userData.isPersona ? 'Persona' : 'Elemento');
+                html += `<div style="font-family: 'Inter', sans-serif; font-size: 11px; margin: 4px 0; color: rgba(255,255,255,0.85); display: flex; align-items: center; gap: 6px;">
+                    <span>${spaces}</span>
+                    <i class="ph ${icon}" style="color: #5b9bff; font-size: 13px;"></i>
+                    <strong>${name}</strong>
+                </div>`;
+                if (c.userData.isFolder) {
+                    html += buildTreeList(c.userData.id, indent + 1);
+                }
+            });
+            return html;
+        };
+        return buildTreeList(groupId, 0);
     }
 };

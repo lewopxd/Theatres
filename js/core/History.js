@@ -382,6 +382,16 @@ export const History = {
                     m.userData.editable = sm.edit;
                 }
             } else {
+                if (sm.isFolder) {
+                    m.userData.group = sm.g;
+                    if (sm.name) m.userData.name = sm.name;
+                    m.userData.layerVisible = sm.vis;
+                    m.userData.locked = sm.lock;
+                    continue;
+                }
+
+                if (!sm.p) continue;
+
                 m.position.fromArray(sm.p);
                 if (sm.rot) {
                     m.rotation.fromArray(sm.rot);

@@ -17,6 +17,7 @@ import { applyLayerVisibility } from '../engine/SceneManager.js';
 import { PersonasEngine } from '../engine/PersonasEngine.js';
 import { DeleteEngine } from '../engine/DeleteEngine.js';
 import { DuplicateEngine } from '../engine/DuplicateEngine.js';
+import { MessageDialog } from './MessageDialog.js';
 
 const propPanel = () => $('properties-panel');
 const propHeader = () => $('prop-header');
@@ -199,6 +200,10 @@ function renderContainerProperties() {
     $('prop-title-path').innerHTML = `<span>Contenedor</span>`;
     const content = $('prop-content');
     content.innerHTML = '';
+    
+    const wrapper = document.createElement('div');
+    wrapper.className = 'static-prop-content';
+    
     const secBg = document.createElement('div');
     secBg.className = 'prop-section';
     secBg.innerHTML = `<div class="prop-section-title">Entorno</div>`;
@@ -208,7 +213,9 @@ function renderContainerProperties() {
         updateBrightness(slider ? parseFloat(slider.value) : 1);
         History.save();
     }));
-    content.appendChild(secBg);
+    
+    wrapper.appendChild(secBg);
+    content.appendChild(wrapper);
 }
 
 function createPropRow(label, type, value, onChange, min = 0.1, step = 0.1, disabled = false) {
@@ -284,7 +291,7 @@ export function applyGroupProperty(groupId, property, value) {
             if (btn) {
                 if (value) btn.classList.add('is-locked');
                 else btn.classList.remove('is-locked');
-                btn.className = `ph ${value ? 'ph-lock-key' : 'ph-lock-key-open'} ctrl-btn lock-btn${value ? ' is-locked' : ''}`;
+                btn.className = `ph ${value ? 'ph-lock-simple' : 'ph-lock-simple-open'} ctrl-btn lock-btn${value ? ' is-locked' : ''}`;
             }
             if (mesh) mesh.userData.locked = value;
         } else if (property === 'visibility') {
@@ -336,15 +343,10 @@ function renderGroupProperties(li, groupColorHex) {
     const secGeneral = document.createElement('div');
     secGeneral.className = 'prop-section';
     secGeneral.innerHTML = `
-        <div class="prop-section-title" style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="prop-section-title">
             <span>Grupo</span>
-            <div class="quick-actions" style="display:flex; gap:8px;">
-                <button class="quick-action-btn btn-delete" style="background:transparent; border:none; color:var(--text-secondary); cursor:pointer; padding:4px;" title="Eliminar"><i class="ph ph-trash" style="font-size:16px;"></i></button>
-            </div>
         </div>
     `;
-
-    secGeneral.querySelector('.btn-delete').addEventListener('click', () => DeleteEngine.execute());
     
     // Name input
     const currentName = li.querySelector('.node-name')?.textContent?.trim() || 'Grupo';
@@ -354,11 +356,52 @@ function renderGroupProperties(li, groupColorHex) {
     secGeneral.appendChild(nameRow);
     
     // Layer color
-    secGeneral.appendChild(createPropRow('Color Capa', 'color', groupColorHex, v => {
-        const picker = li.querySelector('.layer-picker');
-        if (picker) picker.value = v;
-        applyGroupProperty(groupId, 'color', v);
+    secGeneral.appendChild(createPropRow('Color Capa', 'color', groupColorHex, async v => {
+        const descendantsCount = Registry.getGroupDescendantsCount(groupId);
+        if (descendantsCount > 1) {
+            const confirm = await MessageDialog.show({
+                title: 'Confirmar Cambio de Color',
+                message: `¿Deseas aplicar este color a todos los elementos del grupo <strong>${currentName}</strong>?<br><br>Se modificarán los siguientes elementos:<br><br><div style="background: rgba(0,0,0,0.25); border-radius: 6px; padding: 10px; max-height: 150px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.06); text-align: left;">${Registry.getGroupDescendantTreeHtml(groupId)}</div>`,
+                icon: 'info',
+                buttons: [
+                    { text: 'Cancelar', value: false, type: 'secondary' },
+                    { text: 'Aplicar', value: true, type: 'primary' }
+                ]
+            });
+            if (confirm) {
+                const picker = li.querySelector('.layer-picker');
+                if (picker) picker.value = v;
+                const colorDot = li.querySelector('.color-dot');
+                if (colorDot) colorDot.style.backgroundColor = v;
+                applyGroupProperty(groupId, 'color', v);
+                History.save();
+            } else {
+                const colorInput = secGeneral.querySelector('input[type="color"]');
+                if (colorInput) colorInput.value = groupColorHex;
+            }
+        } else {
+            const picker = li.querySelector('.layer-picker');
+            if (picker) picker.value = v;
+            const colorDot = li.querySelector('.color-dot');
+            if (colorDot) colorDot.style.backgroundColor = v;
+            applyGroupProperty(groupId, 'color', v);
+            History.save();
+        }
     }));
+
+    // Quick actions row at the bottom of the section
+    const actionsRow = document.createElement('div');
+    actionsRow.className = 'prop-actions-row';
+    actionsRow.style.display = 'flex';
+    actionsRow.style.justifyContent = 'flex-end';
+    actionsRow.style.paddingTop = '8px';
+    actionsRow.style.borderTop = '1px solid rgba(255, 255, 255, 0.05)';
+    actionsRow.style.marginTop = '8px';
+    actionsRow.innerHTML = `
+        <button class="quick-action-btn btn-delete" title="Eliminar Grupo"><i class="ph ph-trash"></i> <span>Eliminar Grupo</span></button>
+    `;
+    actionsRow.querySelector('.btn-delete').addEventListener('click', () => DeleteEngine.execute());
+    secGeneral.appendChild(actionsRow);
 
     accBody1.appendChild(secGeneral);
     tab1.appendChild(accBody1);
@@ -415,22 +458,10 @@ function renderMeshProperties(mesh, wireColorHex, li) {
             const secName = document.createElement('div');
             secName.className = 'prop-section';
             
-            const actionsHeader = document.createElement('div');
-            actionsHeader.className = 'prop-section-title';
-            actionsHeader.style.display = 'flex';
-            actionsHeader.style.justifyContent = 'space-between';
-            actionsHeader.style.alignItems = 'center';
-            actionsHeader.innerHTML = `
-                <span>Propiedades</span>
-                <div class="quick-actions" style="display:flex; gap:8px;">
-                    <button class="quick-action-btn btn-duplicate" style="background:transparent; border:none; color:var(--text-secondary); cursor:pointer; padding:4px;" title="Duplicar"><i class="ph ph-copy" style="font-size:16px;"></i></button>
-                    <button class="quick-action-btn btn-delete" style="background:transparent; border:none; color:var(--text-secondary); cursor:pointer; padding:4px;" title="Eliminar"><i class="ph ph-trash" style="font-size:16px;"></i></button>
-                </div>
-            `;
-            secName.appendChild(actionsHeader);
-            
-            actionsHeader.querySelector('.btn-duplicate').addEventListener('click', () => DuplicateEngine.execute());
-            actionsHeader.querySelector('.btn-delete').addEventListener('click', () => DeleteEngine.execute());
+            const secNameTitle = document.createElement('div');
+            secNameTitle.className = 'prop-section-title';
+            secNameTitle.innerHTML = `<span>Propiedades</span>`;
+            secName.appendChild(secNameTitle);
 
             const currentName = li ? (li.querySelector('.node-name')?.textContent?.trim() || data.name || 'Elemento') : (data.name || 'Elemento');
             secName.appendChild(createPropRow('Nombre', 'text', currentName, v => updateNodeName(li, v)));
@@ -444,6 +475,22 @@ function renderMeshProperties(mesh, wireColorHex, li) {
                 const chevron = document.querySelector('.breadcrumb-chevron:last-of-type');
                 if (chevron) chevron.style.color = v;
             }, undefined, undefined, isLocked));
+
+            const actionsRow = document.createElement('div');
+            actionsRow.className = 'prop-actions-row';
+            actionsRow.style.display = 'flex';
+            actionsRow.style.justifyContent = 'flex-end';
+            actionsRow.style.gap = '12px';
+            actionsRow.style.paddingTop = '8px';
+            actionsRow.style.borderTop = '1px solid rgba(255, 255, 255, 0.05)';
+            actionsRow.style.marginTop = '8px';
+            actionsRow.innerHTML = `
+                <button class="quick-action-btn btn-duplicate" title="Duplicar"><i class="ph ph-copy"></i> <span>Duplicar</span></button>
+                <button class="quick-action-btn btn-delete" title="Eliminar"><i class="ph ph-trash"></i> <span>Eliminar</span></button>
+            `;
+            actionsRow.querySelector('.btn-duplicate').addEventListener('click', () => DuplicateEngine.execute());
+            actionsRow.querySelector('.btn-delete').addEventListener('click', () => DeleteEngine.execute());
+            secName.appendChild(actionsRow);
             
             body.appendChild(secName);
 
