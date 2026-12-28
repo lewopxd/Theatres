@@ -41,6 +41,7 @@ import { initTopBar } from './ui/TopBarController.js';
 import { initTreeBuilder } from './ui/TreeBuilder.js';
 import { initStatusBar } from './ui/StatusBar.js';
 import { populateTeatroSelect } from './ui/CatalogController.js';
+import { showRestoreReport } from './ui/SaveNotices.js';
 import { isOverUI } from './utils/dom.js';
 import { DRAG_THRESHOLD } from './utils/constants.js';
 import { GizmoDebugWindow } from './ui/GizmoDebugWindow.js';
@@ -136,8 +137,8 @@ async function boot() {
     // Setup pointer events for canvas
     initCanvasPointerEvents(container);
 
-    // Restore from localStorage (await ensures all 3D GLTFs finish loading)
-    await History.restoreFromStorage();
+    // Restore saved project (await ensures all 3D GLTFs finish loading)
+    const restoreReport = await History.restoreFromStorage();
 
     // Remove the 3D loading overlay and unlock the UI
     const appShell = $('app-shell');
@@ -154,6 +155,7 @@ async function boot() {
 
     await loaderDismiss();
     startAnimationLoop();
+    showRestoreReport(restoreReport);
 
     // ── DEV: Clear button handler ──
     const btnClear = $('btn-clear-all');

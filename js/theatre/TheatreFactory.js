@@ -8,15 +8,19 @@ import { Registry } from '../core/Registry.js';
 import { State } from '../core/State.js';
 import { createStruct } from './StructureBuilder.js';
 import { CADDimension } from './CADDimensions.js';
-import { DEFAULT_CONTAINER } from '../data/catalogs/theatres.catalog.js';
+import { DEFAULT_CONTAINER, findTheatreById } from '../data/catalogs/theatres.catalog.js';
 import { ProjectManager } from '../core/ProjectManager.js';
+import { EventBus } from '../core/EventBus.js';
 
 let currentTheatreMeshes = [];
 let currentTheatreDims = [];
 
 /**
  * Build a theatre from dimensions
+ * El diseño del usuario se conserva: pasa al contenedor nuevo con sus mismas
+ * alturas respecto al piso.
  * @param {Object} [config] — overrides for DEFAULT_CONTAINER
+ * @param {boolean} [config.resetContainer] — devolver el contenedor al centro
  * @returns {{ structures: THREE.Mesh[], dimensions: CADDimension[] }}
  */
 export function buildTheatre(config = {}) {
@@ -29,6 +33,10 @@ export function buildTheatre(config = {}) {
         barRadius = DEFAULT_CONTAINER.barRadius,
     } = config;
 
+    const activeTheaterId = ProjectManager.getActiveTheatreId();
+    const hasContainer = ProjectManager.currentProject.theatre.hasContainer;
+    const design = releaseDesign(hasContainer);
+
     // Remove existing theatre geometry if present
     if (currentTheatreMeshes.length > 0) {
         currentTheatreMeshes.forEach(m => {
@@ -39,8 +47,10 @@ export function buildTheatre(config = {}) {
                 Registry.removeWire(wire);
             }
             scene.remove(m);
-            if (m.material) m.material.dispose();
-            if (m.geometry) m.geometry.dispose();
+            [m, ...m.children].forEach(o => {
+                if (o.material) o.material.dispose();
+                if (o.geometry) o.geometry.dispose();
+            });
             Registry.removeStructure(m);
         });
         currentTheatreMeshes = [];
@@ -53,9 +63,6 @@ export function buildTheatre(config = {}) {
         });
         currentTheatreDims = [];
     }
-
-    const activeTheaterId = ProjectManager.getActiveTheatreId();
-    const hasContainer = ProjectManager.currentProject.theatre.hasContainer;
 
     if (config && config.isEmpty) {
         if (activeTheaterId === 'ninguno' && !hasContainer) {
@@ -80,7 +87,8 @@ export function buildTheatre(config = {}) {
             group: 'paredes', 
             layerVisible: true,
             editable: true,
-            locked: false
+            locked: false,
+            containerHeight: cHeight
         };
 
         // 1. Lines (edges, floor crosshair, and floor corners)
@@ -98,6 +106,7 @@ export function buildTheatre(config = {}) {
         scene.add(containerGroup);
         Registry.addStructure(containerGroup);
         currentTheatreMeshes.push(containerGroup);
+        adoptDesign(containerGroup, design, config.resetContainer);
 
         // Only render container dimension lines if no catalog theater is active (to avoid overlap)
         if (activeTheaterId === 'ninguno') {
@@ -294,6 +303,52 @@ export function buildTheatre(config = {}) {
 }
 
 /**
+ * Suelta el diseño del usuario antes de rehacer el contenedor.
+ */
+function releaseDesign(willHaveContainer) {
+    const container = Registry.getContainer();
+    const objects = [...Registry.getUserElements(), ...Registry.getWires().filter(Registry.isUserElement)]
+        .filter(o => o.parent); // Las carpetas no están en la escena
+    if (!container) return { inside: [], loose: objects, frame: null };
+
+    const inside = objects.filter(o => o.parent === container);
+    if (!willHaveContainer) {
+        container.updateMatrixWorld(true);
+        inside.forEach(o => scene.attach(o));
+        return { inside: [], loose: [], frame: null };
+    }
+    inside.forEach(o => container.remove(o));
+    return {
+        inside,
+        loose: objects.filter(o => !inside.includes(o)),
+        frame: {
+            position: container.position.clone(),
+            quaternion: container.quaternion.clone(),
+            height: container.userData.containerHeight
+        }
+    };
+}
+
+/**
+ * Coloca el diseño en el contenedor nuevo. Las posiciones se miden desde el
+ * centro del contenedor, así que se compensa el cambio de alto.
+ */
+function adoptDesign(container, { inside, loose, frame }, reset = false) {
+    const dy = frame ? (frame.height - container.userData.containerHeight) / 2 : 0;
+    if (frame && !reset) {
+        container.position.copy(frame.position);
+        container.position.y -= dy;
+        container.quaternion.copy(frame.quaternion);
+    }
+    inside.forEach(o => {
+        container.add(o);
+        o.position.y += dy;
+    });
+    container.updateMatrixWorld(true);
+    loose.forEach(o => container.attach(o)); // Estaban sueltos en la escena
+}
+
+/**
  * Rebuilds the theatre using new dimensions and reapplies layer visibility
  */
 export function rebuildTheatre(config = {}) {
@@ -303,6 +358,26 @@ export function rebuildTheatre(config = {}) {
     const is3D = State.get('is3DMode');
     const isWire = State.get('isWireframe');
     applyLayerVisibility(is3D, isWire);
+
+    // Si el contenedor estaba seleccionado, la selección pasa al nuevo
+    const selected = State.get('selectedMesh');
+    if (selected?.userData.id === 'contenedor-escenico') {
+        const mesh = Registry.getContainer();
+        EventBus.emit(mesh ? 'selection:restored' : 'selection:clear', { mesh });
+    }
+}
+
+/**
+ * Dibuja el teatro activo del proyecto y su contenedor escénico.
+ */
+export function rebuildActiveTheatre(options = {}) {
+    const id = ProjectManager.getActiveTheatreId();
+    const theatre = findTheatreById(id);
+    if (!theatre && id !== 'ninguno') {
+        console.warn(`[TheatreFactory] El teatro "${id}" ya no está en el catálogo.`);
+        ProjectManager.setActiveTheatreId('ninguno');
+    }
+    rebuildTheatre({ ...(theatre ? theatre.stage : { isEmpty: true }), ...options });
 }
 
 /**

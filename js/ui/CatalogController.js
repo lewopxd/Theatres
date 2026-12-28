@@ -6,12 +6,10 @@ import * as THREE from 'three';
 import { THEATRES_CATALOG, DEFAULT_CONTAINER } from '../data/catalogs/theatres.catalog.js';
 import { State } from '../core/State.js';
 import { EventBus } from '../core/EventBus.js';
-import { rebuildTheatre } from '../theatre/TheatreFactory.js';
+import { rebuildActiveTheatre } from '../theatre/TheatreFactory.js';
 import { runVerification } from '../engine/VerifyEngine.js';
 import { ProjectManager } from '../core/ProjectManager.js';
 import { History } from '../core/History.js';
-
-let activeTheaterId = 'ninguno';
 
 /**
  * Llena el dropdown de selección de teatros
@@ -37,53 +35,48 @@ export function populateTeatroSelect() {
  * Maneja el cambio de teatro desde el dropdown
  */
 export function onTeatroChange(theaterId) {
-    activeTheaterId = theaterId;
     ProjectManager.setActiveTheatreId(theaterId);
-    
+    rebuildActiveTheatre();
+    syncTheatreUI();
+
     // Forzar actualización del árbol (cambia de genérico a específico o viceversa)
     if (window._switchCategory) {
         window._switchCategory('arquitectura');
     }
+    History.save();
+}
+
+/**
+ * Refleja en la interfaz el teatro activo del proyecto
+ */
+function syncTheatreUI() {
+    const theatre = THEATRES_CATALOG.find(x => x.id === ProjectManager.getActiveTheatreId());
+
+    const select = document.getElementById('teatro-select');
+    if (select) select.value = theatre ? theatre.id : 'ninguno';
 
     const banner = document.getElementById('sync-banner');
-    const boundIndicator = document.getElementById('bound-indicator');
+    if (banner) banner.style.display = theatre ? 'block' : 'none';
+    if (theatre) document.getElementById('sync-theater-name').textContent = theatre.name;
+
     const brandTitle = document.getElementById('brand-title');
-    
-    if (theaterId === 'ninguno') {
-        banner.style.display = 'none';
-        if (boundIndicator) {
-            boundIndicator.innerHTML = `
-                <i class="ph ph-bounding-box" style="font-size:14px; margin-right:4px; vertical-align:middle;"></i>
-                <span style="font-size:11px;">Sin teatro activo <span class="dim">(solo contenedor)</span></span>`;
-        }
-        if (brandTitle) {
-            brandTitle.innerHTML = 'SkeneCAD';
-        }
-        rebuildTheatre({ isEmpty: true });
-    } else {
-        const t = THEATRES_CATALOG.find(x => x.id === theaterId);
-        document.getElementById('sync-theater-name').textContent = t.name;
-        banner.style.display = 'block';
-        if (boundIndicator) {
-            boundIndicator.innerHTML = `
-                <i class="ph ph-bank" style="color:#5b9bff; font-size:14px; margin-right:4px; vertical-align:middle;"></i>
-                <span style="font-size:11px;">Teatro activo: <span class="accent">${t.name}</span> <span class="dim">(contenedor sin cambios)</span></span>`;
-        }
-        if (brandTitle) {
-            brandTitle.innerHTML = `SkeneCAD <span style="color:var(--text-dim); margin-left:4px;">| ${t.name}</span>`;
-        }
-        
-        // FIX #1: Mapear propiedades de stage al formato de buildTheatre
-        rebuildTheatre({
-            width: t.stage.width,
-            depth: t.stage.depth,
-            height: t.stage.height,
-            wallThickness: t.stage.wallThickness || 0.2,
-            barCount: t.stage.barCount || 5,
-            barRadius: t.stage.barRadius || 0.05
-        });
+    if (brandTitle) {
+        brandTitle.innerHTML = theatre
+            ? `SkeneCAD <span style="color:var(--text-dim); margin-left:4px;">| ${theatre.name}</span>`
+            : 'SkeneCAD';
     }
-    History.save();
+}
+
+/**
+ * Refleja en los campos las medidas del contenedor del proyecto
+ */
+function syncContainerInputs() {
+    const theatre = ProjectManager.currentProject.theatre;
+    const fields = { 'c-ancho': 'width', 'c-profundidad': 'depth', 'c-alto': 'height', 'c-parrilla': 'grid' };
+    Object.entries(fields).forEach(([id, key]) => {
+        const input = document.getElementById(id);
+        if (input) input.value = theatre[key] || DEFAULT_CONTAINER[key];
+    });
 }
 
 /**
@@ -92,25 +85,18 @@ export function onTeatroChange(theaterId) {
 export function syncContainerFromActive(shouldSync) {
     const banner = document.getElementById('sync-banner');
     
-    if (shouldSync && activeTheaterId !== 'ninguno') {
-        const t = THEATRES_CATALOG.find(x => x.id === activeTheaterId);
+    const t = THEATRES_CATALOG.find(x => x.id === ProjectManager.getActiveTheatreId());
+    if (shouldSync && t) {
         document.getElementById('c-ancho').value = t.stage.width;
         document.getElementById('c-profundidad').value = t.stage.depth;
         document.getElementById('c-alto').value = t.stage.height;
         document.getElementById('c-parrilla').value = t.stage.grid;
-        applyContainer();
-        
-        const boundIndicator = document.getElementById('bound-indicator');
-        if (boundIndicator) {
-            boundIndicator.innerHTML = `
-                <i class="ph ph-bank" style="color:#5b9bff; font-size:14px; margin-right:4px; vertical-align:middle;"></i>
-                <span style="font-size:11px;">Teatro activo: <span class="accent">${t.name}</span> <span class="dim">(contenedor sincronizado)</span></span>`;
-        }
+        applyContainer({ resetContainer: true }); // Alinearlo con el teatro
     }
     banner.style.display = 'none';
 }
 
-export function applyContainer() {
+export function applyContainer({ resetContainer = false } = {}) {
     DEFAULT_CONTAINER.width = parseFloat(document.getElementById('c-ancho').value) || DEFAULT_CONTAINER.width;
     DEFAULT_CONTAINER.depth = parseFloat(document.getElementById('c-profundidad').value) || DEFAULT_CONTAINER.depth;
     DEFAULT_CONTAINER.height = parseFloat(document.getElementById('c-alto').value) || DEFAULT_CONTAINER.height;
@@ -126,22 +112,8 @@ export function applyContainer() {
     // Actualizar UI del contenedor (sin colapsar la pestaña)
     initContainerUI(false);
 
-    // Reconstruimos la escena. Si hay un teatro activo, se dibuja este más el contenedor. Si no, solo el contenedor.
-    if (activeTheaterId === 'ninguno') {
-        rebuildTheatre(DEFAULT_CONTAINER);
-    } else {
-        const t = THEATRES_CATALOG.find(x => x.id === activeTheaterId);
-        if (t) {
-            rebuildTheatre({
-                width: t.stage.width,
-                depth: t.stage.depth,
-                height: t.stage.height,
-                wallThickness: t.stage.wallThickness || 0.2,
-                barCount: t.stage.barCount || 5,
-                barRadius: t.stage.barRadius || 0.05
-            });
-        }
-    }
+    // Reconstruimos la escena: el teatro activo, si lo hay, más el contenedor.
+    rebuildActiveTheatre({ resetContainer });
 
     // Actualizar el árbol de nodos
     if (window._switchCategory) {
@@ -338,12 +310,19 @@ export function initContainerUI(collapse = false) {
 // Global functions for inline HTML onclick handlers
 window._onTeatroChange = onTeatroChange;
 window._syncContainerFromActive = syncContainerFromActive;
-window._applyContainer = applyContainer;
+window._applyContainer = () => applyContainer();
 window._closeVerify = closeVerify;
 window._toggleContenedor = toggleContenedor;
 window._toggleCatalog = toggleCatalog;
 window._openCatalog = openCatalog;
 window._initContainerUI = initContainerUI;
+
+// Al abrir el proyecto, deshacer o rehacer
+EventBus.on('project:restored', ({ initial }) => {
+    syncTheatreUI();
+    syncContainerInputs();
+    initContainerUI(initial);
+});
 
 // Listen to closeOthers
 EventBus.on('ui:closeOthers', (source) => {

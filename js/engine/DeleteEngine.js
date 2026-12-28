@@ -4,10 +4,9 @@
 
 import { State } from '../core/State.js';
 import { Registry } from '../core/Registry.js';
-import { scene } from './SceneManager.js';
 import { History } from '../core/History.js';
 import { EventBus } from '../core/EventBus.js';
-import { PersonasEngine } from './PersonasEngine.js';
+import { removeElement } from '../theatre/ElementCodec.js';
 
 export const DeleteEngine = {
     /**
@@ -40,42 +39,7 @@ export const DeleteEngine = {
 
         const id = mesh.userData.id;
 
-        // Limpiar recursos de WebGL
-        if (mesh.geometry) mesh.geometry.dispose();
-        if (mesh.material) {
-            if (Array.isArray(mesh.material)) {
-                mesh.material.forEach(m => m.dispose());
-            } else {
-                mesh.material.dispose();
-            }
-        }
-
-        // Remover de la escena
-        if (mesh.parent) {
-            mesh.parent.remove(mesh);
-        } else {
-            scene.remove(mesh);
-        }
-        
-        // Limpiar motores auxiliares
-        if (mesh.userData.isPersona) {
-            PersonasEngine.removePersona(mesh);
-        }
-
-        // Buscar y eliminar wire
-        const wire = Registry.findWireById(id);
-        if (wire) {
-            if (wire.geometry) wire.geometry.dispose();
-            if (wire.material) wire.material.dispose();
-            if (wire.parent) {
-                wire.parent.remove(wire);
-            } else {
-                scene.remove(wire);
-            }
-        }
-
-        // Quitar del registro central
-        Registry.removeById(id);
+        removeElement(mesh);
 
         // Remover del DOM
         const treeNode = document.querySelector(`.tree-node[data-id="${id}"]`);
@@ -93,20 +57,24 @@ export const DeleteEngine = {
     deleteGroup(groupLi) {
         if (!groupLi) return;
         
-        // groupLi is a .tree-node div; its parent is the wrapper containing .tree-children
+        // Los del árbol más los del registro: el árbol puede no mostrarlos todos
         const wrapper = groupLi.parentElement;
-        const descendants = wrapper ? wrapper.querySelectorAll('.tree-node[data-id]') : [];
-        descendants.forEach(node => {
-            if (node.dataset.type === 'elemento') {
-                const mesh = Registry.findStructureById(node.dataset.id);
-                if (mesh) {
-                    this.deleteMesh(mesh);
-                }
-            }
-        });
+        const ids = new Set(this.descendantIds(groupLi.dataset.id));
+        wrapper?.querySelectorAll('.tree-node[data-id]').forEach(node => ids.add(node.dataset.id));
+        ids.add(groupLi.dataset.id); // La carpeta también está en el registro
 
-        // Eliminar el nodo padre final (wrapper)
-        if (wrapper) wrapper.remove();
-        else groupLi.remove();
+        ids.forEach(id => this.deleteMesh(Registry.findStructureById(id)));
+
+        // Los grupos fijos (Escenografía, Personas…) se vacían; las carpetas se quitan
+        if (window._switchCategory) window._switchCategory(State.get('activeCategory'));
+    },
+
+    /**
+     * Ids de todo lo que hay dentro de un grupo, incluidas las subcarpetas
+     */
+    descendantIds(groupId) {
+        return Registry.getUserElements()
+            .filter(m => groupId && m.userData.group === groupId)
+            .flatMap(m => [m.userData.id, ...(m.userData.isFolder ? this.descendantIds(m.userData.id) : [])]);
     }
 };

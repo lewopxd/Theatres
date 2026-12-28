@@ -415,20 +415,16 @@ function renderGroupProperties(li, groupColorHex) {
     createIcons({ root: content });
 }
 
-function updateNodeName(li, newName) {
+function updateNodeName(li, newName, id = li?.dataset.id) {
+    const element = Registry.findStructureById(id); // Elemento o carpeta
+    if (element) element.userData.name = newName;
+    History.save();
+
     if (!li) return;
     const nameSpan = li.querySelector('.node-name');
     if (nameSpan) {
         nameSpan.textContent = newName;
     }
-    
-    // If it's a mesh, update its userData.name too (although right now we just rely on DOM)
-    if (li.dataset.type === 'elemento') {
-        const mesh = Registry.findStructureById(li.dataset.id);
-        if (mesh) mesh.userData.name = newName;
-    }
-    
-    History.save();
     
     // Refresh breadcrumb if needed
     const propPath = $('prop-title-path');
@@ -444,6 +440,7 @@ function renderMeshProperties(mesh, wireColorHex, li) {
     if (!mesh) return;
     const data = mesh.userData;
     const isLocked = data.locked;
+    li = li || document.querySelector(`.tree-node[data-id="${data.id}"]`);
 
     const tabsHeader = document.createElement('div');
     tabsHeader.className = 'prop-tabs-header';
@@ -464,7 +461,7 @@ function renderMeshProperties(mesh, wireColorHex, li) {
             secName.appendChild(secNameTitle);
 
             const currentName = li ? (li.querySelector('.node-name')?.textContent?.trim() || data.name || 'Elemento') : (data.name || 'Elemento');
-            secName.appendChild(createPropRow('Nombre', 'text', currentName, v => updateNodeName(li, v)));
+            secName.appendChild(createPropRow('Nombre', 'text', currentName, v => updateNodeName(li, v, data.id)));
             
             const wire = Registry.findWireById(data.id);
             secName.appendChild(createPropRow('Color Capa', 'color', wireColorHex, v => {
@@ -629,12 +626,7 @@ function renderMeshProperties(mesh, wireColorHex, li) {
                     const animOptions = { '': 'Ninguna' };
                     animManifest.forEach(a => animOptions[a.file] = a.name);
                     secAnim.appendChild(createPropSelect('Animación', animOptions, data.currentAction || '', async v => {
-                        data.currentAction = v;
-                        if (v) {
-                            await PersonasEngine.loadAsset(mesh, `assets/modelos3d/personas/animaciones/${v}`, true);
-                        } else {
-                            PersonasEngine.stopAnimation(mesh);
-                        }
+                        await PersonasEngine.setAction(mesh, 'animaciones', v);
                         syncSelectionEdges(mesh);
                     }, isLocked));
                 }
@@ -642,12 +634,7 @@ function renderMeshProperties(mesh, wireColorHex, li) {
                     const posesOptions = { '': 'Ninguna' };
                     posesManifest.forEach(p => posesOptions[p.file] = p.name);
                     secAnim.appendChild(createPropSelect('Pose', posesOptions, data.currentAction || '', async v => {
-                        data.currentAction = v;
-                        if (v) {
-                            await PersonasEngine.loadAsset(mesh, `assets/modelos3d/personas/poses/${v}`, false);
-                        } else {
-                            PersonasEngine.stopAnimation(mesh);
-                        }
+                        await PersonasEngine.setAction(mesh, 'poses', v);
                         syncSelectionEdges(mesh);
                     }, isLocked));
                 }

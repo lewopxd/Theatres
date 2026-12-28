@@ -229,6 +229,7 @@ export const PersonasEngine = {
                     mesh.updateMatrixWorld(true);
                 }
                 spawningMeshes.splice(i, 1);
+                EventBus.emit('persona:settled', { mesh });
             }
         }
 
@@ -351,6 +352,7 @@ export const PersonasEngine = {
     },
 
     updateAllometry(model, targetH) {
+        model.userData.height = targetH;
         if (!model.userData.bones || Object.keys(model.userData.bones).length === 0) {
             // Es un modelo de fallback sin huesos
             const scaleY = targetH / 1.70;
@@ -358,7 +360,6 @@ export const PersonasEngine = {
             return;
         }
 
-        model.userData.height = targetH;
         const bones = model.userData.bones;
         const baseScale = model.userData.baseScale;
         const baseH = 1.70;
@@ -470,8 +471,46 @@ export const PersonasEngine = {
                     console.warn('[PersonasEngine] No se encontraron animaciones en', url);
                     resolve();
                 }
-            });
+            }, undefined, reject);
         });
+    },
+
+    /**
+     * Pone una pose o animación elegida por el usuario. Se guarda con el proyecto.
+     * @param {THREE.Object3D} model
+     * @param {'poses'|'animaciones'|null} kind - carpeta del archivo
+     * @param {string|null} file - vacío para quitarla
+     */
+    async setAction(model, kind, file) {
+        const data = model.userData;
+        data.currentAction = file || null;
+        data.currentActionKind = file ? kind : null;
+        if (!file) {
+            this.stopAnimation(model);
+            return;
+        }
+        try {
+            await this.loadAsset(model, `assets/modelos3d/personas/${kind}/${file}`, kind === 'animaciones');
+        } catch (e) {
+            console.warn(`[PersonasEngine] No se pudo cargar ${kind}/${file}`, e);
+        }
+        // Si cambió mientras cargaba, vale la última elección
+        if (data.currentAction !== file) await this.setAction(model, data.currentActionKind, data.currentAction);
+    },
+
+    /**
+     * Interrumpe la entrada en escena y deja a la persona lista para colocarla.
+     */
+    cancelSpawn(mesh) {
+        const idx = spawningMeshes.indexOf(mesh);
+        if (idx !== -1) {
+            spawningMeshes.splice(idx, 1);
+            this.stopAnimation(mesh);
+        }
+        mesh.userData.spawnState = 'done';
+        mesh.userData.pendingRootMotion = null;
+        mesh.userData.spawnStartHips = null;
+        mesh.userData.spawnComplete = true;
     },
 
     async fetchManifest(type) {
@@ -650,6 +689,7 @@ export const PersonasEngine = {
         
         // Limpiar cualquier estado previo o animación en curso
         this.stopAnimation(mesh); 
+        mesh.userData.spawnComplete = false;
         mesh.userData.pendingRootMotion = null;
         mesh.userData.spawnStartHips = null;
         mesh.userData.spawnCutMs = cutMs;
@@ -703,6 +743,10 @@ export const PersonasEngine = {
         
         try {
             await this.loadAsset(mesh, `assets/modelos3d/personas/spawn/${fallingAnim}`, true, false);
+            if (!spawningMeshes.includes(mesh)) { // Cancelada mientras cargaba
+                this.stopAnimation(mesh);
+                return;
+            }
             mesh.userData.spawnState = 'falling'; // Habilitar física de caída ahora que la animación corre
             this.recordHipStart(mesh); // Iniciar seguimiento de caída
         } catch(e) {

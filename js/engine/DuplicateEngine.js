@@ -122,6 +122,8 @@ export const DuplicateEngine = {
             newMesh.position.x += 0.5;
             newMesh.position.z += 0.5;
             newMesh.rotation.copy(originalMesh.rotation);
+            newMesh.userData.spawnComplete = true; // La copia no cae al entrar
+            PersonasEngine.setAction(newMesh, originalMesh.userData.currentActionKind, originalMesh.userData.currentAction);
             
             // Clone Wire fallback
             const originalWire = Registry.findWireById(originalMesh.userData.id);

@@ -26,6 +26,27 @@ export const Registry = {
         return structures.find(m => m.userData.id === id);
     },
 
+    /** El contenedor escénico, si existe */
+    getContainer() {
+        return this.findStructureById('contenedor-escenico');
+    },
+
+    /** true si pertenece al diseño del usuario y no a la arquitectura del teatro */
+    isUserElement({ userData: { id, group } }) {
+        return id !== 'piso' && id !== 'contenedor-escenico' && group !== 'paredes' && group !== 'barras';
+    },
+
+    getUserElements() {
+        return structures.filter(this.isUserElement);
+    },
+
+    /** Ordena las estructuras según una lista de ids; las demás quedan primero */
+    sortByIds(ids) {
+        const rank = new Map(ids.map((id, i) => [id, i]));
+        const of = m => rank.get(m.userData.id) ?? -1;
+        structures.sort((a, b) => of(a) - of(b));
+    },
+
     // ---- Wires (wireframe edges) ----
     addWire(wire) {
         wires.push(wire);

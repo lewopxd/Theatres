@@ -35,7 +35,7 @@ export const FRUSTUM_SIZE = 10;
 /** Máximo de estados undo */
 export const HISTORY_MAX = 30;
 
-/** localStorage key para persistencia */
+/** Clave del proyecto actual en Storage (IndexedDB) */
 export const STORAGE_KEY = 'tecal-save-v3';
 
 /** Background base color */

@@ -1,121 +1,103 @@
 // ============================================================
-// TheatreSerializer — Serializa/deserializa el estado completo
-// Adapted for new tree-container based layout
+// TheatreSerializer — Estado completo del diseño: leerlo de la
+// escena y devolverlo a ella. Cada elemento lo traduce ElementCodec.
 // ============================================================
 
-import * as THREE from 'three';
 import { Registry } from '../core/Registry.js';
-import { baseBgColor } from '../engine/SceneManager.js';
 import { State } from '../core/State.js';
 import { ProjectManager } from '../core/ProjectManager.js';
+import { baseBgColor, updateBrightness, applyLayerVisibility } from '../engine/SceneManager.js';
 import { DEFAULT_CONTAINER } from '../data/catalogs/theatres.catalog.js';
+import { rebuildActiveTheatre } from './TheatreFactory.js';
+import { serializeElement, assertReadable, createElement, applyElement, removeElement } from './ElementCodec.js';
+import { $ } from '../utils/dom.js';
+
+export const STATE_VERSION = 4;
+
+// Elementos que no se pudieron leer. No se dibujan, pero se siguen
+// guardando tal como llegaron para no perderlos.
+let unreadable = [];
 
 /**
- * Serialize the current theatre state to a plain object
- * @returns {Object}
+ * @returns {Object} estado del diseño, listo para JSON
  */
 export function serializeState() {
-    const structures = Registry.getStructures();
-    const wires = Registry.getWires();
+    const theatre = ProjectManager.currentProject.theatre;
+    const container = Registry.getContainer();
+    const height = theatre.height || DEFAULT_CONTAINER.height;
 
-    const customStructures = structures.filter(m => 
-        m.userData.id !== 'piso' && 
-        m.userData.group !== 'paredes' && 
-        m.userData.group !== 'barras'
-    );
-
-    return {
-        m: customStructures.map(m => {
-            const wire = wires.find(w => w.userData.id === m.userData.id);
-            
-            if (m.userData.isFolder) {
-                return {
-                    id: m.userData.id,
-                    g: m.userData.group,
-                    isFolder: true,
-                    name: m.userData.name,
-                    vis: m.userData.layerVisible,
-                    lock: m.userData.locked
-                };
-            }
-
-            if (m.userData.isPersona) {
-                return {
-                    id: m.userData.id,
-                    g: m.userData.group,
-                    isP: true,
-                    pT: m.userData.personaType,
-                    name: m.userData.name,
-                    h: m.userData.height,
-                    p: [
-                        m.position.x, 
-                        m.userData.hasBeenMoved ? m.position.y : (
-                            (m.parent && !m.parent.isScene) 
-                                ? -(ProjectManager.currentProject.theatre.height || DEFAULT_CONTAINER.height) / 2 
-                                : 0
-                        ),
-                        m.position.z
-                    ],
-                    rot: [m.rotation.x, m.rotation.y, m.rotation.z],
-                    cSkin: m.userData.useCustomSkin || false,
-                    cColor: m.userData.customSkinColor || null,
-                    wire: wire ? wire.userData.baseColor.getHex() : 0xffffff,
-                    vis: m.userData.layerVisible,
-                    lock: m.userData.locked
-                };
-            }
-
-            return {
-                id: m.userData.id,
-                g: m.userData.group,
-                edit: m.userData.editable,
-                type: m.userData.geoType,
-                geo: m.userData.geoParams,
-                p: m.position.toArray(),
-                rot: [m.rotation.x, m.rotation.y, m.rotation.z],
-                mat: {
-                    c: m.material.color.getHex(),
-                    o: m.material.opacity,
-                    r: m.material.roughness || 0,
-                    met: m.material.metalness || 0,
-                    pre: m.userData.materialPreset || 'custom'
-                },
-                wire: wire ? wire.userData.baseColor.getHex() : 0xffffff,
-                vis: m.userData.layerVisible,
-                lock: m.userData.locked
-            };
-        }),
+    const state = {
+        v: STATE_VERSION,
+        m: Registry.getUserElements().map(serializeElement),
         bg: baseBgColor.getHex(),
-        activeCategory: State.get('activeCategory') || 'arquitectura',
         activeTheaterId: ProjectManager.getActiveTheatreId(),
-        hasContainer: ProjectManager.currentProject.theatre.hasContainer,
+        hasContainer: !!theatre.hasContainer,
         containerDims: {
-            w: ProjectManager.currentProject.theatre.width || DEFAULT_CONTAINER.width,
-            h: ProjectManager.currentProject.theatre.height || DEFAULT_CONTAINER.height,
-            d: ProjectManager.currentProject.theatre.depth || DEFAULT_CONTAINER.depth,
-            g: ProjectManager.currentProject.theatre.grid || DEFAULT_CONTAINER.grid,
-            p: (function() {
-                const cg = Registry.findStructureById('contenedor-escenico');
-                return cg ? cg.position.toArray() : [0, (ProjectManager.currentProject.theatre.height || DEFAULT_CONTAINER.height) / 2, 0];
-            })(),
-            rot: (function() {
-                const cg = Registry.findStructureById('contenedor-escenico');
-                return cg ? [cg.rotation.x, cg.rotation.y, cg.rotation.z] : [0, 0, 0];
-            })()
+            w: theatre.width || DEFAULT_CONTAINER.width,
+            h: height,
+            d: theatre.depth || DEFAULT_CONTAINER.depth,
+            g: theatre.grid || DEFAULT_CONTAINER.grid,
+            p: container ? container.position.toArray() : [0, height / 2, 0],
+            rot: container ? [container.rotation.x, container.rotation.y, container.rotation.z] : [0, 0, 0]
         }
     };
+    if (unreadable.length) state.x = unreadable;
+    return state;
 }
 
 /**
- * Create a geometry from serialized params
- * @param {string} type
- * @param {Object} geo
- * @returns {THREE.BufferGeometry}
+ * Lleva la escena al estado dado. Un elemento dañado se aparta y no
+ * impide cargar los demás.
+ * @param {Object} state
+ * @returns {Promise<{unreadable: number}>}
  */
-export function createGeoFromParams(type, geo) {
-    if (type === 'box') return new THREE.BoxGeometry(geo.w, geo.h, geo.d);
-    if (type === 'cylinder') return new THREE.CylinderGeometry(geo.r, geo.r, geo.h, 16);
-    if (type === 'cone') return new THREE.ConeGeometry(geo.r, geo.h, 16);
-    if (type === 'sphere') return new THREE.SphereGeometry(geo.r, 16, 16);
-    return new THREE.BoxGeometry(1, 1, 1);
+export async function restoreState(state) {
+    if (!state || !Array.isArray(state.m)) throw new Error('El estado no contiene un diseño');
+
+    if (Number.isFinite(state.bg)) baseBgColor.setHex(state.bg);
+    restoreTheatre(state);
+
+    const saved = [...state.m, ...(state.x || [])].filter(d => d?.id !== 'contenedor-escenico'); // Formato antiguo
+    const ids = new Set(saved.map(d => d?.id));
+    Registry.getUserElements().filter(m => !ids.has(m.userData.id)).forEach(removeElement);
+
+    const failed = [];
+    for (const d of saved) {
+        try {
+            assertReadable(d);
+            const element = Registry.findStructureById(d.id) || await createElement(d);
+            applyElement(element, d);
+        } catch (err) {
+            console.warn('[TheatreSerializer] Elemento apartado:', err.message, d);
+            failed.push(d);
+            const partial = d?.id && Registry.findStructureById(d.id);
+            if (partial) removeElement(partial);
+        }
+    }
+    unreadable = failed;
+    Registry.sortByIds(saved.map(d => d?.id));
+
+    const slider = $('brightness-slider');
+    updateBrightness(slider ? parseFloat(slider.value) : 1);
+    applyLayerVisibility(State.get('is3DMode'), State.get('isWireframe'));
+
+    return { unreadable: failed.length };
+}
+
+function restoreTheatre(state) {
+    const dims = state.containerDims || { w: 10, h: 5.5, d: 8, g: 9 };
+    const sizes = { width: dims.w, height: dims.h, depth: dims.d, grid: dims.g };
+
+    ProjectManager.setActiveTheatreId(state.activeTheaterId || 'ninguno');
+    Object.assign(ProjectManager.currentProject.theatre, sizes, { hasContainer: !!state.hasContainer });
+    Object.assign(DEFAULT_CONTAINER, sizes);
+
+    rebuildActiveTheatre();
+
+    const container = Registry.getContainer();
+    if (container && dims.p) {
+        container.position.fromArray(dims.p);
+        if (dims.rot) container.rotation.set(dims.rot[0], dims.rot[1], dims.rot[2]);
+        else container.rotation.set(0, 0, dims.rz || 0);
+    }
 }
