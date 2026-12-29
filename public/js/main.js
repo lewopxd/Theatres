@@ -8,6 +8,9 @@ import { Settings } from './core/Settings.js';
 import { Storage } from './core/Storage.js';
 import { EventBus } from './core/EventBus.js';
 import { History } from './core/History.js';
+import { ProjectManager } from './core/ProjectManager.js';
+import { ProjectSync } from './core/ProjectSync.js';
+import { openProject } from './core/ProjectSession.js';
 import { Registry } from './core/Registry.js';
 
 // Engine
@@ -41,7 +44,7 @@ import { initTopBar } from './ui/TopBarController.js';
 import { initTreeBuilder } from './ui/TreeBuilder.js';
 import { initStatusBar } from './ui/StatusBar.js';
 import { populateTeatroSelect } from './ui/CatalogController.js';
-import { showRestoreReport } from './ui/SaveNotices.js';
+import { initSaveNotices, showRestoreReport } from './ui/SaveNotices.js';
 import { isOverUI } from './utils/dom.js';
 import { DRAG_THRESHOLD } from './utils/constants.js';
 import { GizmoDebugWindow } from './ui/GizmoDebugWindow.js';
@@ -50,6 +53,7 @@ import { GizmoDebugWindow } from './ui/GizmoDebugWindow.js';
 // BOOT SEQUENCE
 // ============================================================
 async function boot() {
+    const opening = openProject(); // Se descarga mientras arranca el motor
     await Settings.init();
 
     // STEP 1: DOM
@@ -137,8 +141,14 @@ async function boot() {
     // Setup pointer events for canvas
     initCanvasPointerEvents(container);
 
-    // Restore saved project (await ensures all 3D GLTFs finish loading)
-    const restoreReport = await History.restoreFromStorage();
+    // Open the project (await ensures all 3D GLTFs finish loading)
+    const project = await opening;
+    if (!project) return; // Volviendo a la página de proyectos
+    ProjectManager.currentProject.name = project.name;
+    document.title = `${project.name} · SkeneCAD`;
+    initSaveNotices(project);
+    const restoreReport = await History.open(project);
+    if (!restoreReport.backup) ProjectSync.start(project.id, project);
 
     // Remove the 3D loading overlay and unlock the UI
     const appShell = $('app-shell');
@@ -159,17 +169,13 @@ async function boot() {
 
     // ── DEV: Clear button handler ──
     const btnClear = $('btn-clear-all');
-    if (btnClear) {
-        btnClear.addEventListener('click', () => {
-            if (confirm('¿Limpiar TODO? (localStorage + caches + reload)')) {
-                Storage.clear().then(() => {
-                    localStorage.clear();
-                    if ('caches' in window) {
-                        caches.keys().then(names => names.forEach(n => caches.delete(n)));
-                    }
-                    location.reload(true);
-                });
-            }
+    if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+        btnClear.hidden = false;
+        btnClear.addEventListener('click', async () => {
+            if (!confirm('¿Borrar las copias de este equipo? Lo que no se haya subido al servidor se pierde.')) return;
+            History.stop();
+            await Storage.clearProjects();
+            location.reload();
         });
     }
 

@@ -59,12 +59,8 @@ function syncTheatreUI() {
     if (banner) banner.style.display = theatre ? 'block' : 'none';
     if (theatre) document.getElementById('sync-theater-name').textContent = theatre.name;
 
-    const brandTitle = document.getElementById('brand-title');
-    if (brandTitle) {
-        brandTitle.innerHTML = theatre
-            ? `SkeneCAD <span style="color:var(--text-dim); margin-left:4px;">| ${theatre.name}</span>`
-            : 'SkeneCAD';
-    }
+    const title = document.getElementById('project-title');
+    if (title) title.textContent = [ProjectManager.currentProject.name, theatre?.name].filter(Boolean).join(' · ');
 }
 
 /**

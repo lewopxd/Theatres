@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>SkeneCAD</title>
+    <meta name="description" content="SkeneCAD: monta tu puesta en escena en 3D y pruébala en teatros reales.">
+    <link rel="icon" href="icono.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/variables.css">
+    <link rel="stylesheet" href="css/portal.css">
+    <!-- Aquí se escriben contraseñas: no agregar scripts de otros sitios (_headers los bloquea) -->
+    <script type="module" src="js/portal/main.js"></script>
+</head>
+
+<body>
+    <!-- Íconos (trazos de Phosphor) -->
+    <svg hidden xmlns="http://www.w3.org/2000/svg">
+        <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+        <symbol id="i-more" viewBox="0 0 24 24"><path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="2.6"/></symbol>
+        <symbol id="i-down" viewBox="0 0 24 24"><path d="m7 10 5 5 5-5"/></symbol>
+        <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.7-4.7"/></symbol>
+    </svg>
+
+    <main id="entrance" hidden>
+        <section id="entrance-panel"></section>
+        <svg id="stage" viewBox="0 0 600 520" aria-hidden="true">
+            <defs>
+                <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#ffd9a0" stop-opacity=".5"/>
+                    <stop offset="1" stop-color="#ffd9a0" stop-opacity=".04"/>
+                </linearGradient>
+            </defs>
+            <g class="lines">
+                <path d="M30 450V40h540v410M85 410V95h430v315"/>
+                <path d="M175 335V165h250v170zM85 95l90 70M515 95l-90 70M85 410l90-75M515 410l-90-75"/>
+                <path d="M30 450h540M85 410h430M110 389h380M133 370h334M155 352h290"/>
+                <path d="M157 410l60-75M229 410l30-75M300 410v-75M371 410l-30-75M443 410l-60-75"/>
+                <path d="M135 134h330" class="strong"/>
+            </g>
+            <path class="light" d="M190 142 135 392h120z"/>
+            <path class="light" d="M300 142 236 384h128z"/>
+            <path class="light" d="M410 142 345 392h120z"/>
+            <g class="lines">
+                <path class="solid" d="M232 384v-26l22-15h92l22 15v26zM232 358h136"/>
+                <path class="strong" d="M183 134v10h14v-10M293 134v10h14v-10M403 134v10h14v-10"/>
+            </g>
+            <g class="figures">
+                <path d="M300 283a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM290 301h20l3 26h-5l-2 27h-12l-2-27h-5z"/>
+                <path d="M193 327a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM183 345h20l3 24h-5l-2 25h-12l-2-25h-5z"/>
+            </g>
+        </svg>
+    </main>
+
+    <div id="projects" hidden></div>
+    <div id="toast" role="status"></div>
+    <noscript>SkeneCAD necesita JavaScript para funcionar.</noscript>
+</body>
+
+</html>

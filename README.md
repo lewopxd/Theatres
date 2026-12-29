@@ -11,31 +11,47 @@ El propósito, los conceptos y las etapas del proyecto están en [VISION.md](VIS
 - Diseñar una escena en 3D con volúmenes básicos y personas con poses y animaciones.
 - Trabajar en perspectiva, vistas 2D o vista dividida.
 - Ver un teatro del catálogo y comprobar qué elementos del diseño no caben en él.
-- Guardar el trabajo automáticamente en el navegador.
+- Crear una cuenta y gestionar tus proyectos: crear, buscar, renombrar, duplicar y recuperar de la papelera.
+- Guardar el trabajo automáticamente en tu cuenta. Si se va la conexión mientras diseñas, sigue guardando en el equipo y lo sube al volver.
+
+Está publicado en <https://skenecad.lewop.workers.dev>.
 
 Las adaptaciones por teatro, el storyboard, la iluminación, la importación de riders y el control DMX están planeados, pero aún no existen.
 
 ## Ejecutar
 
-No requiere instalación ni compilación, pero sí un servidor local, porque usa módulos de JavaScript. Por ejemplo, con Python, desde la carpeta del proyecto:
+Necesitas [Node.js](https://nodejs.org) 22 o posterior y Wrangler, la herramienta de Cloudflare:
 
 ```bash
-python -m http.server 8000
+npm install -g wrangler
+npm run dev
 ```
 
-Luego abre `http://localhost:8000` en un navegador actualizado. Hace falta internet: Three.js y los iconos se cargan desde un CDN.
+Luego abre `http://localhost:8787`. Live Server y similares no sirven: solo muestran archivos, sin cuentas ni proyectos. Usa una base de datos local, separada de la real. No hay compilación. Hace falta internet: Three.js y los iconos se cargan desde un CDN.
+
+| Comando | Qué hace |
+|---|---|
+| `npm test` | Prueba el servidor con una base de datos temporal |
+| `npm run publicar` | Actualiza la base de datos real y publica la app |
+| `npm run enlace-recuperacion -- correo@ejemplo.com` | Crea un enlace para quien perdió su contraseña y su código |
+
+Para publicar en otra cuenta de Cloudflare, crea una base con `wrangler d1 create skenecad-db`, pon su `database_id` en `wrangler.jsonc` y cambia la dirección en `scripts/enlace-recuperacion.mjs`.
 
 ## Estructura
 
 | Carpeta | Contenido |
 |---|---|
-| `js/core` | Estado, historial, proyecto y almacenamiento |
-| `js/data` | Configuración y catálogos |
-| `js/engine` | Escena 3D, cámaras, gizmos, personas y verificación |
-| `js/theatre` | Construcción y serialización del teatro |
-| `js/tools` | Seleccionar, mover y rotar |
-| `js/ui` | Paneles, menús y árbol de escena |
-| `assets` | Modelos y animaciones 3D |
+| `public` | Todo lo que llega al navegador: `index.html` (cuenta y proyectos) y `editor.html` |
+| `public/js/portal` | Cuenta y lista de proyectos |
+| `public/js/core` | Estado, historial, proyecto y guardado |
+| `public/js/data` | Configuración y catálogos |
+| `public/js/engine` | Escena 3D, cámaras, gizmos, personas y verificación |
+| `public/js/theatre` | Construcción y serialización del teatro |
+| `public/js/tools` | Seleccionar, mover y rotar |
+| `public/js/ui` | Paneles, menús y árbol de escena |
+| `public/assets` | Modelos y animaciones 3D |
+| `server` | API de cuentas y proyectos (Cloudflare Workers) |
+| `migrations` | Esquema de la base de datos (Cloudflare D1) |
 
 ## Documentación
 
@@ -62,6 +78,7 @@ Theatre can be understood as a spatial system in which bodies, architecture, sce
 - Theatre architecture and stage configurations.
 - Digital representation of scenic space.
 - JavaScript-based creative technology.
+- User accounts and cloud-saved projects.
 - Research and creative practice through software.
 
 ### Status
@@ -70,7 +87,7 @@ In development. Per-theatre adaptations, storyboarding, lighting simulation, tec
 
 ### Technology
 
-JavaScript · Three.js · 3D visualization · interactive web interfaces
+JavaScript · Three.js · Cloudflare Workers · D1 · 3D visualization · interactive web interfaces
 
 ## Autor / Author
 

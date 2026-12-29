@@ -1,0 +1,11 @@
+{
+  "name": "skenecad",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/wrangler.mjs d1 migrations apply DB --local && node scripts/wrangler.mjs dev",
+    "test": "node --test test/api.test.mjs",
+    "publicar": "node scripts/wrangler.mjs d1 migrations apply DB --remote && node scripts/wrangler.mjs deploy",
+    "enlace-recuperacion": "node scripts/enlace-recuperacion.mjs"
+  }
+}

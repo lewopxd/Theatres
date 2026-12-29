@@ -8,11 +8,12 @@
     <meta name="description" content="SkeneCAD — Simulación de teatros e iluminación escénica. IDE web tipo WYSIWYG CAD para visualización 3D de espacios teatrales.">
 
     <!-- Phosphor Icons -->
-    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web@2.1.2"></script>
 
 
 
     <!-- CSS Modules -->
+    <link rel="icon" href="icono.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/variables.css">
     <link rel="stylesheet" href="css/reset.css">
     <link rel="stylesheet" href="css/loader.css">
@@ -65,8 +66,10 @@
     ============================================================ -->
     <div id="app-shell" class="app-loading">
         <div id="app-title">
-            <div id="brand-title" style="display:flex; align-items:center; gap:10px;">
-                SkeneCAD
+            <div id="brand-title">
+                <a id="btn-projects" href="/" title="Volver a mis proyectos" aria-label="Volver a mis proyectos"><i class="ph ph-caret-left"></i><span>Mis proyectos</span></a>
+                <span id="project-title"></span>
+                <span id="save-status" role="status"></span>
             </div>
             <div class="header-actions">
                 <button id="btn-undo" class="icon-btn sm disabled" title="Deshacer (Ctrl+Z)"><i class="ph ph-arrow-u-up-left"></i></button>
@@ -333,9 +336,9 @@
         </div>
     </div><!-- #app-shell -->
 
-    <!-- Floating DEV button: Clear localStorage + cache + reload -->
-    <button id="btn-clear-all" title="DEV: Limpiar cache + localStorage + reload"
-        style="position:fixed; top:72px; right:8px; z-index:99999; background:rgba(30,30,30,0.9); border:1px solid #ff6b6b; color:#ff6b6b; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:12px; display:flex; align-items:center; gap:5px; backdrop-filter:blur(4px); transition: background 0.2s, transform 0.1s;"
+    <!-- Botón DEV: borra las copias locales. Solo se muestra en localhost -->
+    <button id="btn-clear-all" title="DEV: borrar las copias de este equipo y recargar" hidden
+        style="position:fixed; top:72px; right:8px; z-index:99999; background:rgba(30,30,30,0.9); border:1px solid #ff6b6b; color:#ff6b6b; border-radius:6px; padding:6px 10px; cursor:pointer; font-size:12px; backdrop-filter:blur(4px); transition: background 0.2s, transform 0.1s;"
         onmouseover="this.style.background='rgba(255,107,107,0.2)'; this.style.transform='scale(1.05)';"
         onmouseout="this.style.background='rgba(30,30,30,0.9)'; this.style.transform='scale(1)';">
         <i class="ph ph-trash" style="font-size:14px;"></i>

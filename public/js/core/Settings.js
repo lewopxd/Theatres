@@ -12,7 +12,7 @@ export const Settings = {
 
     async init() {
         // Here we fetch from Settings storage asynchronously
-        const stored = await Storage.getItem('tecal_settings');
+        const stored = await Storage.getItem('ajustes');
         if (stored) {
             try {
                 this.config = { ...this.config, ...JSON.parse(stored) };
@@ -24,7 +24,7 @@ export const Settings = {
     },
 
     save() {
-        Storage.setItem('tecal_settings', JSON.stringify(this.config)).catch(e => console.error("Error saving settings", e));
+        Storage.setItem('ajustes', JSON.stringify(this.config)).catch(e => console.error("Error saving settings", e));
     },
     
     get(key) {

@@ -12,7 +12,8 @@ import { rebuildActiveTheatre } from './TheatreFactory.js';
 import { serializeElement, assertReadable, createElement, applyElement, removeElement } from './ElementCodec.js';
 import { $ } from '../utils/dom.js';
 
-export const STATE_VERSION = 4;
+/** Súbela si cambia el formato, y convierte aquí los estados anteriores al leerlos. */
+export const STATE_VERSION = 1;
 
 // Elementos que no se pudieron leer. No se dibujan, pero se siguen
 // guardando tal como llegaron para no perderlos.
@@ -57,7 +58,7 @@ export async function restoreState(state) {
     if (Number.isFinite(state.bg)) baseBgColor.setHex(state.bg);
     restoreTheatre(state);
 
-    const saved = [...state.m, ...(state.x || [])].filter(d => d?.id !== 'contenedor-escenico'); // Formato antiguo
+    const saved = [...state.m, ...(state.x || [])];
     const ids = new Set(saved.map(d => d?.id));
     Registry.getUserElements().filter(m => !ids.has(m.userData.id)).forEach(removeElement);
 
@@ -97,7 +98,6 @@ function restoreTheatre(state) {
     const container = Registry.getContainer();
     if (container && dims.p) {
         container.position.fromArray(dims.p);
-        if (dims.rot) container.rotation.set(dims.rot[0], dims.rot[1], dims.rot[2]);
-        else container.rotation.set(0, 0, dims.rz || 0);
+        container.rotation.set(...dims.rot);
     }
 }

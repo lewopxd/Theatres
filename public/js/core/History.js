@@ -3,21 +3,21 @@
 //
 // Cada paso es el estado completo en texto. El último de undoStack
 // es siempre el estado actual. Estado e historial se escriben en una
-// sola transacción, así que nunca quedan desacompasados.
+// sola transacción en este equipo; ProjectSync los sube al servidor.
 // ============================================================
 
 import { Registry } from './Registry.js';
 import { State } from './State.js';
 import { EventBus } from './EventBus.js';
 import { Storage } from './Storage.js';
-import { serializeState, restoreState, STATE_VERSION } from '../theatre/TheatreSerializer.js';
+import { ProjectSync } from './ProjectSync.js';
+import { serializeState, restoreState } from '../theatre/TheatreSerializer.js';
 import { syncSelectionEdges } from '../engine/SelectionRenderer.js';
 import { switchCategory } from '../ui/TreeBuilder.js';
 import { createIcons, $ } from '../utils/dom.js';
-import { HISTORY_MAX, STORAGE_KEY } from '../utils/constants.js';
+import { HISTORY_MAX } from '../utils/constants.js';
 
 const VIEW_KEY = 'vista';
-const LEGACY_BACKUP_KEY = 'respaldo-formato-anterior';
 
 const newStep = data => ({
     id: `paso-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
@@ -26,6 +26,7 @@ const newStep = data => ({
 const snapshot = () => JSON.stringify(serializeState());
 
 export const History = {
+    projectId: null,
     undoStack: [],
     redoStack: [],
 
@@ -86,35 +87,42 @@ export const History = {
     },
 
     /**
-     * Carga el proyecto guardado y su historial.
-     * @returns {Promise<{unreadable: number, backup: string|null, writable: boolean}>}
+     * Muestra un proyecto y su historial.
+     * @param {{id: string, content: string, undo: Array, redo: Array}} project
+     *   content vacío: proyecto nuevo
+     * @returns {Promise<{unreadable: number, backup: string|null}>}
      *   backup: contenido original, si no se pudo abrir
      */
-    async restoreFromStorage() {
-        const report = { unreadable: 0, backup: null, writable: true };
+    async open(project) {
+        const report = { unreadable: 0, backup: null };
+        this.projectId = project.id;
         await this._enqueue(async () => {
-            const saved = await Storage.getItem(STORAGE_KEY);
-            let category = null;
-            if (saved) {
-                try {
-                    const state = JSON.parse(saved);
-                    category = state.activeCategory;
-                    if (state.v !== STATE_VERSION) await Storage.setItem(LEGACY_BACKUP_KEY, saved);
-                    Object.assign(report, await restoreState(state));
-                } catch (err) {
-                    console.error('[History] No se pudo abrir el proyecto; se conserva una copia:', err);
-                    report.backup = saved;
-                    await this._setAside(saved);
-                }
+            try {
+                Object.assign(report, await restoreState(project.content ? JSON.parse(project.content) : { m: [] }));
+            } catch (err) {
+                console.error('[History] No se pudo abrir el proyecto:', err);
+                report.backup = project.content;
+                this._writable = false; // No sobrescribir lo que no se entendió
+                await restoreState({ m: [] });
             }
-            report.writable = this._writable;
+            this._refreshUI(await Storage.getItem(VIEW_KEY) || 'escena', true);
 
-            const view = await Storage.getItem(VIEW_KEY);
-            this._refreshUI(view || category || State.get('activeCategory'), true);
-            await this._loadStacks(report.backup ? null : saved);
+            if (!report.backup && project.undo.at(-1)?.data === project.content) {
+                this.undoStack = project.undo;
+                this.redoStack = project.redo;
+            } else {
+                this.undoStack = [newStep(snapshot())];
+                await this._persist(this.undoStack, project.undo.concat(project.redo).map(s => s.id), false);
+            }
+            this.updateBtns();
         });
         this._listen();
         return report;
+    },
+
+    /** Deja de guardar: la copia local se va a reemplazar */
+    stop() {
+        this._writable = false;
     },
 
     // ---- Interno ----------------------------------------------------
@@ -146,12 +154,17 @@ export const History = {
         return this._persist([step], discarded.map(s => s.id));
     },
 
-    async _persist(added = [], removed = []) {
+    async _persist(added = [], removed = [], dirty = true) {
         if (!this._writable) return;
-        const index = { undo: this.undoStack.map(s => s.id), redo: this.redoStack.map(s => s.id) };
-        const current = this.undoStack[this.undoStack.length - 1].data;
+        const state = {
+            content: this.undoStack.at(-1).data,
+            undo: this.undoStack.map(s => s.id),
+            redo: this.redoStack.map(s => s.id),
+            dirty
+        };
         try {
-            await Storage.saveProject(STORAGE_KEY, current, index, added, removed);
+            await Storage.saveProject(this.projectId, state, added, removed);
+            if (dirty) ProjectSync.changed();
         } catch (err) {
             console.error('[History] No se pudo guardar:', err);
             EventBus.emit('storage:error', err);
@@ -177,39 +190,6 @@ export const History = {
         } else {
             EventBus.emit('selection:clear');
         }
-    },
-
-    async _loadStacks(saved) {
-        let history = { undo: [], redo: [] };
-        try {
-            history = await Storage.loadHistory();
-        } catch (err) {
-            console.warn('[History] No se pudo leer el historial:', err);
-        }
-
-        // Solo sirve si termina justo en el estado que se acaba de abrir.
-        if (saved && history.undo[history.undo.length - 1]?.data === saved) {
-            this.undoStack = history.undo;
-            this.redoStack = history.redo;
-            this.updateBtns();
-            return;
-        }
-        const step = newStep(snapshot());
-        this.undoStack = [step];
-        this.redoStack = [];
-        this.updateBtns();
-        await this._persist([step], [...history.undo, ...history.redo].map(s => s.id));
-    },
-
-    /** Guarda aparte un proyecto que no abre y deja la escena vacía. */
-    async _setAside(saved) {
-        try {
-            await Storage.setItem(`recuperacion-${new Date().toISOString()}`, saved);
-        } catch (err) {
-            console.error('[History] Sin copia de seguridad: no se escribirá nada en esta sesión.', err);
-            this._writable = false;
-        }
-        await restoreState({ m: [] });
     },
 
     _listen() {

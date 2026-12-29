@@ -145,6 +145,7 @@ Actualizado: 2026-12-28.
 |---|---|
 | Editor 3D (mover, rotar, vistas, historial) | Implementado |
 | Personas con poses y animaciones | Implementado |
+| Cuentas y proyectos guardados en el servidor | Implementado. Sin exportar, importar ni compartir |
 | Verificar si el diseño cabe en un teatro | Básico: compara volúmenes con ancho, fondo y alturas |
 | Directorio de teatros | Inicial: 2 entradas, Teatro Tecal y una sala genérica |
 | Puesta y adaptaciones separadas | Pendiente |

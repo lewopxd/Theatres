@@ -81,7 +81,7 @@ export function assertReadable(d) {
     if (!d || !d.id) throw new Error('Elemento sin identificador');
     if (d.isFolder) return;
     if (!numbers(d.p, 3)) throw new Error(`Posición no válida en ${d.id}`);
-    if (d.rot && !numbers(d.rot, 3)) throw new Error(`Rotación no válida en ${d.id}`);
+    if (!numbers(d.rot, 3)) throw new Error(`Rotación no válida en ${d.id}`);
     if (d.isP) return;
     if (!d.mat || !Number.isFinite(d.mat.c)) throw new Error(`Material no válido en ${d.id}`);
     const needs = { box: ['w', 'h', 'd'], cylinder: ['r', 'h'], cone: ['r', 'h'], sphere: ['r'] }[d.type];
@@ -149,8 +149,7 @@ export function applyElement(m, d) {
     else applyVolume(m, d, wire);
 
     m.position.fromArray(d.p);
-    if (d.rot) m.rotation.set(d.rot[0], d.rot[1], d.rot[2]);
-    else m.rotation.set(0, 0, d.rz || 0); // Formato antiguo
+    m.rotation.set(...d.rot);
 
     if (wire) {
         wire.position.copy(m.position);

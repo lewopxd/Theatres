@@ -1,0 +1,12 @@
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "skenecad",
+  "main": "server/index.js",
+  "compatibility_date": "2026-06-01",
+  // Solo se publica lo que está en public/
+  "assets": { "directory": "./public", "not_found_handling": "none" },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "skenecad-db", "database_id": "4c015a9b-1d7c-4edb-8761-ad08c9616398", "migrations_dir": "migrations" }
+  ],
+  "observability": { "enabled": true }
+}

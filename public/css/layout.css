@@ -30,6 +30,60 @@
     flex-shrink: 0;
 }
 
+#app-title .header-actions {
+    flex: none;
+}
+
+#brand-title {
+    flex: 1;
+    margin-right: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+#btn-projects {
+    color: inherit;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+}
+
+#btn-projects:hover,
+#btn-projects:focus-visible {
+    color: #ffffff;
+}
+
+#project-title {
+    color: var(--text-main);
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#save-status a {
+    color: #ffb454;
+}
+
+#save-status.alert {
+    color: #ffb454;
+}
+
+@media (max-width: 600px) {
+    #btn-projects span {
+        display: none;
+    }
+
+    #save-status {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        flex-shrink: 0;
+        max-width: 55%;
+    }
+}
+
 /* FIX MOBILE: min-height:0 evita overflow en flex child */
 #main-wrapper {
     display: block;

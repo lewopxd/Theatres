@@ -8,11 +8,7 @@ import { State } from './State.js';
 export const ProjectManager = {
     // Estado en memoria del proyecto actual
     currentProject: {
-        meta: {
-            id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(),
-            name: "Nuevo Proyecto",
-            version: "3.0"
-        },
+        name: '',                 // Lo pone main.js al abrir el proyecto
         theatre: {
             catalogId: "ninguno", // ID del recinto en el catálogo ('tecal', 'generico_pequeño', etc.)
             overrides: {}         // Modificaciones del usuario al recinto base
@@ -20,17 +16,6 @@ export const ProjectManager = {
         scene: {
             meshInstances: []     // El arreglo con todos los objetos que el usuario ha agregado
         }
-    },
-
-    /**
-     * Inicializa un proyecto nuevo o carga uno existente.
-     * Esto debería llamarse durante el proceso de arranque (boot).
-     */
-    init() {
-        // En el futuro, aquí se buscaría si hay un ID guardado o se pasaría por URL.
-        // Por ahora, simplemente intentamos cargar del History (localStorage)
-        // Ojo: History.restoreFromStorage() se llamará desde main.js, 
-        // así que el ProjectManager solo necesita estar listo para actualizar su estado.
     },
 
     /**
